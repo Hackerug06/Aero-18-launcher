@@ -118,15 +118,26 @@ enum class IphoneIconType(val label: String) {
     WALLET("Wallet")
 }
 
+enum class LauncherFontStyle(val label: String, val tagline: String) {
+    AERO_CLASSIC("Aero Classic", "Clean & Crisp"),
+    OUTFIT_ROUNDED("Outfit", "iOS Geometric"),
+    POPPINS_SOFT("Poppins", "Soft Rounded"),
+    SPACE_TECH("Space Grotesk", "Titanium Tech"),
+    PLAYFAIR_EDITORIAL("Playfair", "Editorial Serif"),
+    JETBRAINS_MONO("JetBrains Mono", "Precision Mono")
+}
+
 @Immutable
 data class LauncherSettings(
     val iconStyle: IconStyleMode = IconStyleMode.DARK,
     val useIphoneIcons: Boolean = true,
+    val fontStyle: LauncherFontStyle = LauncherFontStyle.AERO_CLASSIC,
     val tintColorHex: Long = 0xFF5AC8FA,
     val wallpaperPreset: WallpaperPreset = WallpaperPreset.TITANIUM,
     val customWallpaperUri: String? = null,
     val widgetPhotoUri: String? = null,
     val ecoBatteryMode: Boolean = true,
+    val ultraPowerSaver: Boolean = false,
     val dynamicIslandAlwaysShow: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val navigationMode: NavigationMode = NavigationMode.IPHONE_GESTURES,

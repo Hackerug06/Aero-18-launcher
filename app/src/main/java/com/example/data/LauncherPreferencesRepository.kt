@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppFolder
 import com.example.model.IconStyleMode
 import com.example.model.IphoneIconType
+import com.example.model.LauncherFontStyle
 import com.example.model.LauncherSettings
 import com.example.model.NavigationMode
 import com.example.model.QuickNote
@@ -35,20 +36,24 @@ data class LauncherPersistedState(
     val notes: List<QuickNote> = emptyList(),
     val recentPackages: List<String> = emptyList(),
     val customAppIcons: Map<String, IphoneIconType> = emptyMap(),
-    val initialized: Boolean = false
+    val initialized: Boolean = false,
+    val permissionsPrompted: Boolean = false
 )
 
 class LauncherPreferencesRepository(private val context: Context) {
 
     private object Keys {
         val INITIALIZED = booleanPreferencesKey("initialized")
+        val PERMISSIONS_PROMPTED = booleanPreferencesKey("permissions_prompted")
         val ICON_STYLE = stringPreferencesKey("icon_style")
         val USE_IPHONE_ICONS = booleanPreferencesKey("use_iphone_icons")
+        val FONT_STYLE = stringPreferencesKey("font_style")
         val TINT_HEX = longPreferencesKey("tint_hex")
         val WALLPAPER_PRESET = stringPreferencesKey("wallpaper_preset")
         val CUSTOM_WALLPAPER_URI = stringPreferencesKey("custom_wallpaper_uri")
         val WIDGET_PHOTO_URI = stringPreferencesKey("widget_photo_uri")
         val ECO_BATTERY = booleanPreferencesKey("eco_battery")
+        val ULTRA_POWER_SAVER = booleanPreferencesKey("ultra_power_saver")
         val ISLAND_ALWAYS_SHOW = booleanPreferencesKey("island_always_show")
         val HAPTICS = booleanPreferencesKey("haptics")
         val NAVIGATION_MODE = stringPreferencesKey("navigation_mode")
@@ -77,11 +82,13 @@ class LauncherPreferencesRepository(private val context: Context) {
         val settings = LauncherSettings(
             iconStyle = enumValueOrDefault(prefs[Keys.ICON_STYLE], IconStyleMode.DARK),
             useIphoneIcons = prefs[Keys.USE_IPHONE_ICONS] ?: true,
+            fontStyle = enumValueOrDefault(prefs[Keys.FONT_STYLE], LauncherFontStyle.AERO_CLASSIC),
             tintColorHex = prefs[Keys.TINT_HEX] ?: 0xFF5AC8FA,
             wallpaperPreset = enumValueOrDefault(prefs[Keys.WALLPAPER_PRESET], WallpaperPreset.TITANIUM),
             customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI]?.ifEmpty { null },
             widgetPhotoUri = prefs[Keys.WIDGET_PHOTO_URI]?.ifEmpty { null },
             ecoBatteryMode = prefs[Keys.ECO_BATTERY] ?: true,
+            ultraPowerSaver = prefs[Keys.ULTRA_POWER_SAVER] ?: false,
             dynamicIslandAlwaysShow = prefs[Keys.ISLAND_ALWAYS_SHOW] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
             navigationMode = enumValueOrDefault(prefs[Keys.NAVIGATION_MODE], NavigationMode.IPHONE_GESTURES),
@@ -104,7 +111,8 @@ class LauncherPreferencesRepository(private val context: Context) {
             notes = decodeNotes(prefs[Keys.NOTES_JSON]),
             recentPackages = decodeStringList(prefs[Keys.RECENTS_JSON]),
             customAppIcons = decodeCustomIcons(prefs[Keys.CUSTOM_ICONS_JSON]),
-            initialized = prefs[Keys.INITIALIZED] ?: false
+            initialized = prefs[Keys.INITIALIZED] ?: false,
+            permissionsPrompted = prefs[Keys.PERMISSIONS_PROMPTED] ?: false
         )
     }
 
@@ -131,11 +139,13 @@ class LauncherPreferencesRepository(private val context: Context) {
             val current = LauncherSettings(
                 iconStyle = enumValueOrDefault(prefs[Keys.ICON_STYLE], IconStyleMode.DARK),
                 useIphoneIcons = prefs[Keys.USE_IPHONE_ICONS] ?: true,
+                fontStyle = enumValueOrDefault(prefs[Keys.FONT_STYLE], LauncherFontStyle.AERO_CLASSIC),
                 tintColorHex = prefs[Keys.TINT_HEX] ?: 0xFF5AC8FA,
                 wallpaperPreset = enumValueOrDefault(prefs[Keys.WALLPAPER_PRESET], WallpaperPreset.TITANIUM),
                 customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI]?.ifEmpty { null },
                 widgetPhotoUri = prefs[Keys.WIDGET_PHOTO_URI]?.ifEmpty { null },
                 ecoBatteryMode = prefs[Keys.ECO_BATTERY] ?: true,
+                ultraPowerSaver = prefs[Keys.ULTRA_POWER_SAVER] ?: false,
                 dynamicIslandAlwaysShow = prefs[Keys.ISLAND_ALWAYS_SHOW] ?: true,
                 hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
                 navigationMode = enumValueOrDefault(prefs[Keys.NAVIGATION_MODE], NavigationMode.IPHONE_GESTURES),
@@ -152,11 +162,13 @@ class LauncherPreferencesRepository(private val context: Context) {
             val next = transform(current)
             prefs[Keys.ICON_STYLE] = next.iconStyle.name
             prefs[Keys.USE_IPHONE_ICONS] = next.useIphoneIcons
+            prefs[Keys.FONT_STYLE] = next.fontStyle.name
             prefs[Keys.TINT_HEX] = next.tintColorHex
             prefs[Keys.WALLPAPER_PRESET] = next.wallpaperPreset.name
             prefs[Keys.CUSTOM_WALLPAPER_URI] = next.customWallpaperUri.orEmpty()
             prefs[Keys.WIDGET_PHOTO_URI] = next.widgetPhotoUri.orEmpty()
             prefs[Keys.ECO_BATTERY] = next.ecoBatteryMode
+            prefs[Keys.ULTRA_POWER_SAVER] = next.ultraPowerSaver
             prefs[Keys.ISLAND_ALWAYS_SHOW] = next.dynamicIslandAlwaysShow
             prefs[Keys.HAPTICS] = next.hapticsEnabled
             prefs[Keys.NAVIGATION_MODE] = next.navigationMode.name
@@ -175,6 +187,10 @@ class LauncherPreferencesRepository(private val context: Context) {
             prefs[Keys.FOCUS_SESSIONS] = next.focusSessions
             prefs[Keys.WATER_GLASSES] = next.waterGlasses
         }
+    }
+
+    suspend fun markPermissionsPrompted() {
+        context.launcherDataStore.edit { it[Keys.PERMISSIONS_PROMPTED] = true }
     }
 
     suspend fun saveCustomAppIcons(map: Map<String, IphoneIconType>) {

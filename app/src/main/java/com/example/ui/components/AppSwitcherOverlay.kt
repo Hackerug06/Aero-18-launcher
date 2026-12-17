@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -73,16 +75,21 @@ fun AppSwitcherOverlay(
 ) {
     BackHandler(onBack = onDismiss)
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xE805070D))
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .testTag("app_switcher_overlay")
+            .testTag("app_switcher_overlay"),
+        contentAlignment = Alignment.Center
     ) {
+        val cardWidth = (maxWidth * 0.56f).coerceIn(170.dp, 260.dp)
+        val cardHeight = (maxHeight * 0.48f).coerceIn(160.dp, 340.dp)
+
         Column(
             modifier = Modifier
+                .widthIn(max = 860.dp)
                 .fillMaxSize()
                 .padding(vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween
@@ -160,6 +167,8 @@ fun AppSwitcherOverlay(
                         SwitcherAppCard(
                             app = app,
                             iconBitmap = getIcon(app.packageName),
+                            cardWidth = cardWidth,
+                            cardHeight = cardHeight,
                             onOpen = {
                                 onDismiss()
                                 onLaunchApp(app)
@@ -220,11 +229,13 @@ fun AppSwitcherOverlay(
 private fun SwitcherAppCard(
     app: InstalledApp,
     iconBitmap: ImageBitmap?,
+    cardWidth: androidx.compose.ui.unit.Dp,
+    cardHeight: androidx.compose.ui.unit.Dp,
     onOpen: () -> Unit,
     onClose: () -> Unit
 ) {
     Column(
-        modifier = Modifier.width(210.dp),
+        modifier = Modifier.width(cardWidth),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
@@ -281,7 +292,7 @@ private fun SwitcherAppCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(310.dp)
+                .height(cardHeight)
                 .clip(RoundedCornerShape(30.dp))
                 .background(
                     Brush.verticalGradient(

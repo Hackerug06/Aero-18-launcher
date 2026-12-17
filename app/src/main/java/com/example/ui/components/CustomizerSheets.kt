@@ -64,6 +64,7 @@ import com.example.model.AppFolder
 import com.example.model.IconStyleMode
 import com.example.model.InstalledApp
 import com.example.model.IphoneIconType
+import com.example.model.LauncherFontStyle
 import com.example.model.LauncherSettings
 import com.example.model.WallpaperPreset
 import com.example.model.WidgetSize
@@ -75,6 +76,7 @@ import com.example.ui.theme.GlassBorderDark
 import com.example.ui.theme.IconTintPresets
 import com.example.ui.theme.SapphireBlue
 import com.example.ui.theme.TitaniumSurface
+import com.example.ui.theme.fontFamilyPairFor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -84,10 +86,12 @@ fun CustomizeLauncherSheet(
     onDismiss: () -> Unit,
     onSelectIconStyle: (IconStyleMode) -> Unit,
     onToggleUseIphoneIcons: () -> Unit,
+    onSelectFontStyle: (LauncherFontStyle) -> Unit,
     onSelectTintColor: (Long) -> Unit,
     onSelectWallpaper: (WallpaperPreset) -> Unit,
     onPickCustomWallpaper: () -> Unit,
     onToggleEcoMode: () -> Unit,
+    onToggleUltraPowerSaver: () -> Unit,
     onToggleDynamicIslandAlwaysShow: () -> Unit,
     onToggleHaptics: () -> Unit,
     onSetDefaultLauncher: () -> Unit,
@@ -182,6 +186,39 @@ fun CustomizeLauncherSheet(
                 }
             }
 
+            // Font Studio
+            Text("Typography & Fonts", style = MaterialTheme.typography.titleMedium, color = CyanGlow)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LauncherFontStyle.entries.forEach { font ->
+                    val selected = settings.fontStyle == font
+                    val fontFam = fontFamilyPairFor(font).first
+                    Column(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (selected) SapphireBlue else Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, if (selected) CyanGlow else GlassBorderDark, RoundedCornerShape(16.dp))
+                            .clickable { onSelectFontStyle(font) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .testTag("font_style_${font.name}")
+                    ) {
+                        Text(
+                            text = font.label,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = fontFam)
+                        )
+                        Text(
+                            text = font.tagline,
+                            color = if (selected) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.62f),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = fontFam)
+                        )
+                    }
+                }
+            }
+
             // Wallpapers
             Text("Wallpaper Studio", style = MaterialTheme.typography.titleMedium, color = CyanGlow)
             FlowRow(
@@ -222,6 +259,13 @@ fun CustomizeLauncherSheet(
             }
 
             // Battery & Island Preferences
+            SettingToggleRow(
+                title = "Ultra Power Saver Mode",
+                subtitle = "Pitch-black OLED minimal mode & essential apps",
+                checked = settings.ultraPowerSaver,
+                accent = EmeraldGreen,
+                onCheckedChange = onToggleUltraPowerSaver
+            )
             SettingToggleRow(
                 title = "Zero-Drain Eco Battery Engine",
                 subtitle = "Pure OLED optimization & reduced motion",

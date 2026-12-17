@@ -38,11 +38,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,6 +54,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -384,11 +387,13 @@ fun IphoneCameraScreen(
             .background(PureOledBlack)
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .testTag("iphone_camera_screen")
+            .testTag("iphone_camera_screen"),
+        contentAlignment = Alignment.Center
     ) {
         if (!hasCameraPermission) {
             Column(
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxSize()
                     .padding(28.dp),
                 verticalArrangement = Arrangement.Center,
@@ -432,7 +437,9 @@ fun IphoneCameraScreen(
         }
 
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .widthIn(max = 680.dp)
+                .fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Top iPhone Camera Controls Bar
@@ -530,15 +537,16 @@ fun IphoneCameraScreen(
             }
 
             // Viewfinder
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+                val fitHeightFirst = (maxWidth / maxHeight) > aspectRatio.ratio
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .then(if (fitHeightFirst) Modifier.fillMaxHeight() else Modifier.fillMaxWidth())
                         .aspectRatio(aspectRatio.ratio)
                         .clip(RoundedCornerShape(16.dp))
                         .pointerInput(boundCamera) {

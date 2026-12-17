@@ -195,21 +195,27 @@ class AppRepository(private val context: Context) {
         openSystemAction(Intent.ACTION_DIAL)
     }
 
-    fun openHomeLauncherPicker() {
+    fun createDefaultLauncherIntent(): Intent {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val rm = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager
             if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
-                val launched = runCatching {
-                    val intent = rm.createRequestRoleIntent(RoleManager.ROLE_HOME).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
-                    true
-                }.getOrDefault(false)
-                if (launched) return
+                return rm.createRequestRoleIntent(RoleManager.ROLE_HOME)
             }
         }
-        openSystemAction(Settings.ACTION_HOME_SETTINGS)
+        return Intent(Settings.ACTION_HOME_SETTINGS)
+    }
+
+    fun openHomeLauncherPicker() {
+        val intent = createDefaultLauncherIntent().apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val launched = runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (!launched) {
+            openSystemAction(Settings.ACTION_HOME_SETTINGS)
+        }
     }
 
     fun isDefaultLauncher(): Boolean {

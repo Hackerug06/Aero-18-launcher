@@ -47,6 +47,13 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.ScreenLockRotation
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
@@ -59,6 +66,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,6 +94,7 @@ import com.example.ui.theme.GlassBorderDark
 import com.example.ui.theme.SapphireBlue
 import com.example.ui.theme.VioletIndigo
 import com.example.viewmodel.DynamicIslandUiState
+import kotlin.math.roundToInt
 
 @Composable
 fun ControlCenterSheet(
@@ -100,6 +109,7 @@ fun ControlCenterSheet(
     onToggleTorch: () -> Unit,
     onCycleFocus: () -> Unit,
     onToggleEco: () -> Unit,
+    onToggleUltraPowerSaver: () -> Unit,
     onMediaPlayPause: () -> Unit,
     onMediaNext: () -> Unit,
     onMediaPrevious: () -> Unit,
@@ -117,20 +127,26 @@ fun ControlCenterSheet(
 
     val context = LocalContext.current
     var volume by remember { mutableFloatStateOf(SystemMediaHelper.getVolumeFraction(context)) }
+    var lastNonZeroVolume by remember { mutableFloatStateOf(volume.coerceAtLeast(0.4f)) }
     var brightness by remember {
         mutableFloatStateOf(PermissionAndDeviceHelper.getSystemBrightnessFraction(context))
+    }
+    var autoRotate by remember {
+        mutableStateOf(PermissionAndDeviceHelper.isAutoRotateEnabled(context))
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE605070C))
+            .background(Color(0xEB05070C))
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .testTag("control_center_overlay")
+            .testTag("control_center_overlay"),
+        contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
+                .widthIn(max = 660.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 14.dp),
@@ -149,8 +165,12 @@ fun ControlCenterSheet(
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
-                        text = "${battery.levelPercent}% • ${if (settings.ecoBatteryMode) "Zero-Drain Eco" else "Standard"}",
-                        color = if (settings.ecoBatteryMode) EmeraldGreen else Color.White.copy(alpha = 0.68f),
+                        text = "${battery.levelPercent}% • " + when {
+                            settings.ultraPowerSaver -> "Ultra Power Saver"
+                            settings.ecoBatteryMode -> "Zero-Drain Eco"
+                            else -> "Standard Power"
+                        },
+                        color = if (settings.ultraPowerSaver || settings.ecoBatteryMode) EmeraldGreen else Color.White.copy(alpha = 0.68f),
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -314,7 +334,7 @@ fun ControlCenterSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Brightness6, contentDescription = "Brightness", tint = AmberGold, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
                     Slider(
                         value = brightness,
                         onValueChange = { value ->
@@ -328,7 +348,14 @@ fun ControlCenterSheet(
                         ),
                         modifier = Modifier.weight(1f)
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "${(brightness * 100).roundToInt()}%",
+                        color = Color.White.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.labelSmall
+                    )
                     if (!permissions.writeSettingsGranted) {
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Sys",
                             color = AmberGold,
@@ -343,12 +370,29 @@ fun ControlCenterSheet(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.VolumeUp, contentDescription = "Volume", tint = CyanGlow, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(12.dp))
+                    IconButton(
+                        onClick = {
+                            if (volume > 0.01f) {
+                                lastNonZeroVolume = volume
+                                volume = 0f
+                            } else {
+                                volume = lastNonZeroVolume
+                            }
+                            SystemMediaHelper.setVolumeFraction(context, volume)
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (volume <= 0.01f) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                            contentDescription = if (volume <= 0.01f) "Unmute Sound" else "Mute Sound",
+                            tint = if (volume <= 0.01f) CoralOrange else CyanGlow,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                     Slider(
                         value = volume,
                         onValueChange = { value ->
                             volume = value
+                            if (value > 0.02f) lastNonZeroVolume = value
                             SystemMediaHelper.setVolumeFraction(context, value)
                         },
                         colors = SliderDefaults.colors(
@@ -358,14 +402,29 @@ fun ControlCenterSheet(
                         ),
                         modifier = Modifier.weight(1f)
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "${(volume * 100).roundToInt()}%",
+                        color = Color.White.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
             }
 
-            // Focus & Zero-Drain Eco Pills
+            // Focus, Ultra Power Saver & Eco Pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                ControlPillTile(
+                    icon = Icons.Rounded.BatterySaver,
+                    title = "Ultra Saver",
+                    subtitle = if (settings.ultraPowerSaver) "OLED Minimal" else "Tap to enable",
+                    active = settings.ultraPowerSaver,
+                    accent = EmeraldGreen,
+                    onClick = onToggleUltraPowerSaver,
+                    modifier = Modifier.weight(1f)
+                )
                 ControlPillTile(
                     icon = Icons.Rounded.DarkMode,
                     title = "Focus",
@@ -375,21 +434,12 @@ fun ControlCenterSheet(
                     onClick = onCycleFocus,
                     modifier = Modifier.weight(1f)
                 )
-                ControlPillTile(
-                    icon = Icons.Rounded.Eco,
-                    title = "Eco Engine",
-                    subtitle = if (settings.ecoBatteryMode) "Zero-Drain" else "Standard",
-                    active = settings.ecoBatteryMode,
-                    accent = EmeraldGreen,
-                    onClick = onToggleEco,
-                    modifier = Modifier.weight(1f)
-                )
             }
 
-            // Utility Grid Row
+            // Utility Grid Row 1
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ControlSquareTile(
                     icon = if (torchOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
@@ -422,6 +472,46 @@ fun ControlCenterSheet(
                     modifier = Modifier.weight(1f)
                 )
                 ControlSquareTile(
+                    icon = if (autoRotate) Icons.Rounded.ScreenRotation else Icons.Rounded.ScreenLockRotation,
+                    label = if (autoRotate) "Rotate" else "Locked",
+                    active = !autoRotate,
+                    accent = CoralOrange,
+                    onClick = {
+                        if (PermissionAndDeviceHelper.toggleAutoRotate(context)) {
+                            autoRotate = PermissionAndDeviceHelper.isAutoRotateEnabled(context)
+                        } else {
+                            onRequestWriteSettings()
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Utility Grid Row 2
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ControlSquareTile(
+                    icon = Icons.Rounded.Eco,
+                    label = "Eco",
+                    active = settings.ecoBatteryMode,
+                    accent = EmeraldGreen,
+                    onClick = onToggleEco,
+                    modifier = Modifier.weight(1f)
+                )
+                ControlSquareTile(
+                    icon = Icons.Rounded.Palette,
+                    label = "Fonts",
+                    active = false,
+                    accent = CyanGlow,
+                    onClick = {
+                        onDismiss()
+                        onOpenCustomize()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                ControlSquareTile(
                     icon = Icons.Rounded.Lock,
                     label = "Lock",
                     active = false,
@@ -430,6 +520,14 @@ fun ControlCenterSheet(
                         onDismiss()
                         onOpenLockScreen()
                     },
+                    modifier = Modifier.weight(1f)
+                )
+                ControlSquareTile(
+                    icon = Icons.Rounded.Settings,
+                    label = "System",
+                    active = false,
+                    accent = Color.White,
+                    onClick = { onOpenSystemAction(Settings.ACTION_SETTINGS) },
                     modifier = Modifier.weight(1f)
                 )
             }

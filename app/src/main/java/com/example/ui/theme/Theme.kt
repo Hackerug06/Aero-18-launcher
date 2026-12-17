@@ -10,9 +10,11 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.model.LauncherFontStyle
 
 private val DarkColorScheme = darkColorScheme(
     primary = SapphireBlue,
@@ -57,6 +59,7 @@ fun Aero18Theme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
     oledBlack: Boolean = false,
+    fontStyle: LauncherFontStyle = LauncherFontStyle.AERO_CLASSIC,
     content: @Composable () -> Unit
 ) {
     val baseScheme = when {
@@ -77,9 +80,11 @@ fun Aero18Theme(
         baseScheme
     }
 
+    val activeTypography = remember(fontStyle) { typographyForFont(fontStyle) }
+
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = activeTypography,
         shapes = LauncherShapes,
         content = content
     )

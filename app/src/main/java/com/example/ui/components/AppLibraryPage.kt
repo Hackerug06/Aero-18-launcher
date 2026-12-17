@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -223,7 +224,7 @@ fun AppLibraryPage(
         } else {
             val categoryEntries = categorizedApps.entries.toList()
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Adaptive(minSize = 156.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -250,6 +251,7 @@ fun AppLibraryPage(
                 shape = RoundedCornerShape(28.dp),
                 color = TitaniumSurface.copy(alpha = 0.96f),
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .border(1.dp, GlassBorderDark, RoundedCornerShape(28.dp))
             ) {
@@ -270,7 +272,7 @@ fun AppLibraryPage(
                     }
                     Spacer(Modifier.height(12.dp))
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
+                        columns = GridCells.Adaptive(minSize = 84.dp),
                         modifier = Modifier.height(300.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)

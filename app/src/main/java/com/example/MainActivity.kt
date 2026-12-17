@@ -65,6 +65,9 @@ class MainActivity : ComponentActivity() {
                                 registered = true
                             }
                         }
+                        Lifecycle.Event.ON_RESUME -> {
+                            viewModel.refreshDefaultLauncherStatus()
+                        }
                         Lifecycle.Event.ON_STOP -> {
                             if (registered) {
                                 runCatching { context.unregisterReceiver(packageReceiver) }
@@ -85,7 +88,8 @@ class MainActivity : ComponentActivity() {
 
             Aero18Theme(
                 darkTheme = true,
-                oledBlack = uiState.settings.ecoBatteryMode
+                oledBlack = uiState.settings.ecoBatteryMode || uiState.settings.ultraPowerSaver,
+                fontStyle = uiState.settings.fontStyle
             ) {
                 Aero18HomeScreen(viewModel = viewModel)
             }

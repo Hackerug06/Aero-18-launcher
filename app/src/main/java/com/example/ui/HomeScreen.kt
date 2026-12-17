@@ -23,6 +23,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,10 +49,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.FlashlightOff
+import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Tune
@@ -79,7 +86,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
@@ -166,7 +175,51 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
         )
     }
 
-    // --- Contextual Runtime Permission Launchers ---
+    // --- Contextual & Automatic Runtime + Default Home + Nav Bar Permission Launchers ---
+    val defaultHomeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.refreshDefaultLauncherStatus()
+        if (!AeroNavigationService.isEnabledInSettings(context) ||
+            !PermissionAndDeviceHelper.canWriteSystemSettings(context)
+        ) {
+            showPermissionsSheet = true
+        }
+    }
+
+    val launchDefaultHomePrompt: () -> Unit = {
+        val roleIntent = viewModel.appRepository.createDefaultLauncherIntent()
+        if (roleIntent != null) {
+            defaultHomeLauncher.launch(roleIntent)
+        } else {
+            viewModel.appRepository.openHomeLauncherPicker()
+        }
+    }
+
+    val allRuntimePermissionsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        viewModel.refreshDefaultLauncherStatus()
+        if (result[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            PermissionAndDeviceHelper.hasCoarseLocationPermission(context)
+        ) {
+            viewModel.syncWeatherWithCoarseLocation()
+        }
+        if (!viewModel.appRepository.isDefaultLauncher()) {
+            launchDefaultHomePrompt()
+        } else if (!AeroNavigationService.isEnabledInSettings(context) ||
+            !PermissionAndDeviceHelper.canWriteSystemSettings(context)
+        ) {
+            showPermissionsSheet = true
+        }
+    }
+
+    val cameraAndAudioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        viewModel.refreshDefaultLauncherStatus()
+    }
+
     val notificationsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -228,6 +281,42 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
             !uiState.permissions.activityRecognitionGranted
         ) {
             activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+    }
+
+    val requestCameraAndAudio: () -> Unit = {
+        cameraAndAudioLauncher.launch(
+            arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        )
+    }
+
+    val requestAllMissingRuntimePermissions: () -> Unit = {
+        val missing = PermissionAndDeviceHelper.missingRuntimePermissions(context)
+        if (missing.isNotEmpty()) {
+            allRuntimePermissionsLauncher.launch(missing.toTypedArray())
+        } else if (!viewModel.appRepository.isDefaultLauncher()) {
+            launchDefaultHomePrompt()
+        } else if (!AeroNavigationService.isEnabledInSettings(context) ||
+            !PermissionAndDeviceHelper.canWriteSystemSettings(context)
+        ) {
+            showPermissionsSheet = true
+        }
+    }
+
+    // Automatically request necessary permissions, default launcher & navigation access on initial open
+    LaunchedEffect(uiState.isLoading, uiState.permissionsPrompted) {
+        if (!uiState.isLoading && !uiState.permissionsPrompted) {
+            viewModel.markPermissionsPrompted()
+            val missing = PermissionAndDeviceHelper.missingRuntimePermissions(context)
+            if (missing.isNotEmpty()) {
+                allRuntimePermissionsLauncher.launch(missing.toTypedArray())
+            } else if (!uiState.isDefaultLauncher) {
+                launchDefaultHomePrompt()
+            } else if (!uiState.permissions.accessibilityNavEnabled ||
+                !uiState.permissions.writeSettingsGranted
+            ) {
+                showPermissionsSheet = true
+            }
         }
     }
 
@@ -349,294 +438,336 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
         // Wallpaper Layer
         WallpaperBackdrop(settings = uiState.settings)
 
-        // Foreground Launcher Content
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .then(if (!useIphoneNav) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Top Status Bar + Dynamic Island Row
-            TopIslandHeader(
-                timeMillis = timeMillis,
-                batteryLevel = battery.levelPercent,
-                isCharging = battery.isCharging,
-                hasWifi = connectivity.hasWifi,
-                uiState = uiState,
-                battery = battery,
-                torchOn = torchOn,
-                onToggleIslandExpand = viewModel::toggleDynamicIslandExpanded,
-                onSelectIslandMode = viewModel::selectIslandMode,
-                onMediaPlayPause = viewModel::dispatchMediaPlayPause,
-                onMediaNext = viewModel::dispatchMediaNext,
-                onMediaPrevious = viewModel::dispatchMediaPrevious,
-                onTimerToggle = {
-                    requestNotificationsIfNeeded()
-                    viewModel.toggleTimerRunning()
-                },
-                onTimerReset = viewModel::resetTimer,
-                onTimerPreset = { secs ->
-                    requestNotificationsIfNeeded()
-                    viewModel.setTimerPreset(secs)
-                },
-                onToggleTorch = toggleTorchAction,
-                onCycleFocus = viewModel::cycleFocusMode,
-                onToggleEco = viewModel::toggleEcoBatteryMode,
-                onOpenControlCenter = { showControlCenter = true }
-            )
+        // Foreground Launcher Content (Responsive across phone, foldable, tablet, landscape)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isWideScreen = maxWidth >= 600.dp
+            val isCompactHeight = maxHeight < 520.dp
+            val maxContentWidth = if (maxWidth >= 960.dp) 1040.dp else 720.dp
 
-            // Edit Mode Toolbar
-            AnimatedVisibility(visible = uiState.isEditMode) {
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 600.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EditPillButton(
-                            icon = Icons.Rounded.Add,
-                            label = "Widget",
-                            onClick = { showWidgetGallery = true },
-                            testTag = "edit_add_widget_btn"
-                        )
-                        EditPillButton(
-                            icon = Icons.Rounded.Tune,
-                            label = "Style",
-                            onClick = { showCustomizeSheet = true },
-                            testTag = "edit_customize_btn"
-                        )
-                        EditPillButton(
-                            icon = Icons.Rounded.Gesture,
-                            label = "Nav",
-                            onClick = { showPermissionsSheet = true },
-                            testTag = "edit_nav_permissions_btn"
-                        )
-                    }
-                    EditPillButton(
-                        icon = Icons.Rounded.Check,
-                        label = "Done",
-                        accent = SapphireBlue,
-                        onClick = { viewModel.setEditMode(false) },
-                        testTag = "edit_done_btn"
-                    )
-                }
-            }
-
-            // Main Horizontal Pager (Today View | Home Pages | App Library)
-            Box(
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .then(if (!useIphoneNav) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (uiState.isLoading) {
-                    CircularProgressIndicator(
-                        color = CyanGlow,
-                        modifier = Modifier.align(Alignment.Center)
+                // Top Status Bar + Dynamic Island Row
+                TopIslandHeader(
+                    timeMillis = timeMillis,
+                    batteryLevel = battery.levelPercent,
+                    isCharging = battery.isCharging,
+                    hasWifi = connectivity.hasWifi,
+                    uiState = uiState,
+                    battery = battery,
+                    torchOn = torchOn,
+                    onToggleIslandExpand = viewModel::toggleDynamicIslandExpanded,
+                    onSelectIslandMode = viewModel::selectIslandMode,
+                    onMediaPlayPause = viewModel::dispatchMediaPlayPause,
+                    onMediaNext = viewModel::dispatchMediaNext,
+                    onMediaPrevious = viewModel::dispatchMediaPrevious,
+                    onTimerToggle = {
+                        requestNotificationsIfNeeded()
+                        viewModel.toggleTimerRunning()
+                    },
+                    onTimerReset = viewModel::resetTimer,
+                    onTimerPreset = { secs ->
+                        requestNotificationsIfNeeded()
+                        viewModel.setTimerPreset(secs)
+                    },
+                    onToggleTorch = toggleTorchAction,
+                    onCycleFocus = viewModel::cycleFocusMode,
+                    onToggleEco = viewModel::toggleEcoBatteryMode,
+                    onToggleUltraPowerSaver = viewModel::toggleUltraPowerSaver,
+                    onOpenControlCenter = { showControlCenter = true },
+                    modifier = Modifier.widthIn(max = maxContentWidth)
+                )
+
+                if (uiState.settings.ultraPowerSaver) {
+                    UltraPowerSaverHome(
+                        timeMillis = timeMillis,
+                        battery = battery,
+                        installedApps = uiState.installedApps,
+                        torchOn = torchOn,
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(max = maxContentWidth)
+                            .fillMaxWidth(),
+                        onLaunchApp = launchAppOrIphoneFeature,
+                        onOpenCamera = openCameraAction,
+                        onToggleTorch = toggleTorchAction,
+                        onOpenControlCenter = { showControlCenter = true },
+                        onExitUltraPowerSaver = viewModel::toggleUltraPowerSaver
                     )
+
+                    if (useIphoneNav) {
+                        IphoneHomeIndicatorBar(
+                            hapticsEnabled = uiState.settings.hapticsEnabled,
+                            onSwipeUp = { showAppSwitcher = true },
+                            onSwipeLeft = { showControlCenter = true },
+                            onSwipeRight = { showSpotlight = true },
+                            onTapPill = { showAppSwitcher = true },
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
                 } else {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize()
-                    ) { page ->
-                        when {
-                            page == 0 -> {
-                                val todayWidgets = remember(uiState.widgets) {
-                                    uiState.widgets.filter { it.pageIndex == -1 }
-                                }
-                                TodayViewPage(
-                                    widgets = todayWidgets,
-                                    settings = uiState.settings,
-                                    battery = battery,
-                                    connectivity = connectivity,
-                                    timeMillis = timeMillis,
-                                    notes = uiState.notes,
-                                    deviceSteps = deviceSteps,
-                                    activityPermissionGranted = uiState.permissions.activityRecognitionGranted,
-                                    torchOn = torchOn,
-                                    isEditMode = uiState.isEditMode,
-                                    onOpenSearch = { showSpotlight = true },
-                                    onOpenAddWidget = { showWidgetGallery = true },
-                                    onOpenCustomize = { showCustomizeSheet = true },
-                                    onToggleEcoMode = viewModel::toggleEcoBatteryMode,
-                                    onRemoveWidget = viewModel::removeWidget,
-                                    onCycleWidgetSize = viewModel::cycleWidgetSize,
-                                    onOpenWeatherEditor = { showWeatherDialog = true },
-                                    onOpenNoteDialog = { showAddNoteDialog = true },
-                                    onToggleNote = viewModel::toggleNoteDone,
-                                    onPickWidgetPhoto = {
-                                        val existingUri = uiState.settings.widgetPhotoUri
-                                        if (existingUri != null) {
-                                            editorState = Triple(Uri.parse(existingUri), false, "Original")
-                                        } else {
-                                            widgetPhotoPicker.launch(
-                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                            )
-                                        }
-                                    },
-                                    onLogMove = viewModel::logMoveMinutes,
-                                    onLogWater = viewModel::logWaterGlass,
-                                    onRequestStepsPermission = requestStepsIfNeeded,
-                                    onToggleTorch = toggleTorchAction,
-                                    onOpenSystemAction = viewModel.appRepository::openSystemAction,
-                                    onOpenCamera = openCameraAction,
-                                    onOpenBatteryIsland = {
-                                        viewModel.selectIslandMode(DynamicIslandActivity.BATTERY)
-                                    }
+                    // Edit Mode Toolbar
+                    AnimatedVisibility(visible = uiState.isEditMode) {
+                        Row(
+                            modifier = Modifier
+                                .widthIn(max = maxContentWidth)
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                EditPillButton(
+                                    icon = Icons.Rounded.Add,
+                                    label = "Widget",
+                                    onClick = { showWidgetGallery = true },
+                                    testTag = "edit_add_widget_btn"
+                                )
+                                EditPillButton(
+                                    icon = Icons.Rounded.Tune,
+                                    label = "Style",
+                                    onClick = { showCustomizeSheet = true },
+                                    testTag = "edit_customize_btn"
+                                )
+                                EditPillButton(
+                                    icon = Icons.Rounded.Gesture,
+                                    label = "Nav",
+                                    onClick = { showPermissionsSheet = true },
+                                    testTag = "edit_nav_permissions_btn"
                                 )
                             }
+                            EditPillButton(
+                                icon = Icons.Rounded.Check,
+                                label = "Done",
+                                accent = SapphireBlue,
+                                onClick = { viewModel.setEditMode(false) },
+                                testTag = "edit_done_btn"
+                            )
+                        }
+                    }
 
-                            page in 1..homePageCount -> {
-                                val homeIdx = page - 1
-                                val pageApps = remember(uiState.homeAppPages, uiState.appMap, homeIdx) {
-                                    uiState.homeAppPages.getOrElse(homeIdx) { emptyList() }
-                                        .mapNotNull { uiState.appMap[it] }
-                                }
-                                val pageWidgets = remember(uiState.widgets, homeIdx) {
-                                    uiState.widgets.filter { it.pageIndex == homeIdx }
-                                }
-                                val pageFolders = remember(uiState.folders, homeIdx) {
-                                    uiState.folders.filter { it.pageIndex == homeIdx }
-                                }
-
-                                HomeGridPage(
-                                    homePageIndex = homeIdx,
-                                    widgets = pageWidgets,
-                                    folders = pageFolders,
-                                    apps = pageApps,
-                                    appMap = uiState.appMap,
-                                    settings = uiState.settings,
-                                    customIconOverrides = uiState.customAppIcons,
-                                    battery = battery,
-                                    connectivity = connectivity,
-                                    timeMillis = timeMillis,
-                                    notes = uiState.notes,
-                                    deviceSteps = deviceSteps,
-                                    activityPermissionGranted = uiState.permissions.activityRecognitionGranted,
-                                    torchOn = torchOn,
-                                    isEditMode = uiState.isEditMode,
-                                    getIcon = viewModel::getAppIcon,
-                                    onTapEmptySpace = {
-                                        if (uiState.isEditMode) viewModel.setEditMode(false)
-                                    },
-                                    onLongPressEmptySpace = {
-                                        viewModel.setEditMode(!uiState.isEditMode)
-                                    },
-                                    onLaunchApp = launchAppOrIphoneFeature,
-                                    onEnterEditMode = { viewModel.setEditMode(true) },
-                                    onRemoveApp = { pkg -> viewModel.removeAppFromPage(pkg, homeIdx) },
-                                    onToggleDockPin = viewModel::toggleDockPin,
-                                    onOpenAppInfo = viewModel.appRepository::openAppInfo,
-                                    onChangeIconClick = { app -> appForIconPicker = app },
-                                    onAddToFolder = { pkg ->
-                                        viewModel.createOrAddFolder("Favorites", homeIdx, pkg)
-                                        viewModel.removeAppFromPage(pkg, homeIdx)
-                                    },
-                                    onOpenFolder = { folder -> activeFolder = folder },
-                                    onRemoveWidget = viewModel::removeWidget,
-                                    onCycleWidgetSize = viewModel::cycleWidgetSize,
-                                    onOpenWeatherEditor = { showWeatherDialog = true },
-                                    onOpenNoteDialog = { showAddNoteDialog = true },
-                                    onToggleNote = viewModel::toggleNoteDone,
-                                    onPickWidgetPhoto = {
-                                        val existingUri = uiState.settings.widgetPhotoUri
-                                        if (existingUri != null) {
-                                            editorState = Triple(Uri.parse(existingUri), false, "Original")
-                                        } else {
-                                            widgetPhotoPicker.launch(
-                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                            )
+                    // Main Horizontal Pager (Today View | Home Pages | App Library)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(max = maxContentWidth)
+                            .fillMaxWidth()
+                    ) {
+                        if (uiState.isLoading) {
+                            CircularProgressIndicator(
+                                color = CyanGlow,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        } else {
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxSize()
+                            ) { page ->
+                                when {
+                                    page == 0 -> {
+                                        val todayWidgets = remember(uiState.widgets) {
+                                            uiState.widgets.filter { it.pageIndex == -1 }
                                         }
-                                    },
-                                    onLogMove = viewModel::logMoveMinutes,
-                                    onLogWater = viewModel::logWaterGlass,
-                                    onRequestStepsPermission = requestStepsIfNeeded,
-                                    onToggleTorch = toggleTorchAction,
-                                    onOpenSystemAction = viewModel.appRepository::openSystemAction,
-                                    onOpenCamera = openCameraAction,
-                                    onOpenBatteryIsland = {
-                                        viewModel.selectIslandMode(DynamicIslandActivity.BATTERY)
+                                        TodayViewPage(
+                                            widgets = todayWidgets,
+                                            settings = uiState.settings,
+                                            battery = battery,
+                                            connectivity = connectivity,
+                                            timeMillis = timeMillis,
+                                            notes = uiState.notes,
+                                            deviceSteps = deviceSteps,
+                                            activityPermissionGranted = uiState.permissions.activityRecognitionGranted,
+                                            torchOn = torchOn,
+                                            isEditMode = uiState.isEditMode,
+                                            onOpenSearch = { showSpotlight = true },
+                                            onOpenAddWidget = { showWidgetGallery = true },
+                                            onOpenCustomize = { showCustomizeSheet = true },
+                                            onToggleEcoMode = viewModel::toggleEcoBatteryMode,
+                                            onToggleUltraPowerSaver = viewModel::toggleUltraPowerSaver,
+                                            onRemoveWidget = viewModel::removeWidget,
+                                            onCycleWidgetSize = viewModel::cycleWidgetSize,
+                                            onOpenWeatherEditor = { showWeatherDialog = true },
+                                            onOpenNoteDialog = { showAddNoteDialog = true },
+                                            onToggleNote = viewModel::toggleNoteDone,
+                                            onPickWidgetPhoto = {
+                                                val existingUri = uiState.settings.widgetPhotoUri
+                                                if (existingUri != null) {
+                                                    editorState = Triple(Uri.parse(existingUri), false, "Original")
+                                                } else {
+                                                    widgetPhotoPicker.launch(
+                                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                    )
+                                                }
+                                            },
+                                            onLogMove = viewModel::logMoveMinutes,
+                                            onLogWater = viewModel::logWaterGlass,
+                                            onRequestStepsPermission = requestStepsIfNeeded,
+                                            onToggleTorch = toggleTorchAction,
+                                            onOpenSystemAction = viewModel.appRepository::openSystemAction,
+                                            onOpenCamera = openCameraAction,
+                                            onOpenBatteryIsland = {
+                                                viewModel.selectIslandMode(DynamicIslandActivity.BATTERY)
+                                            }
+                                        )
                                     }
-                                )
-                            }
 
-                            else -> {
-                                AppLibraryPage(
-                                    categorizedApps = uiState.categorizedApps,
-                                    allApps = uiState.installedApps,
-                                    settings = uiState.settings,
-                                    customIconOverrides = uiState.customAppIcons,
-                                    getIcon = viewModel::getAppIcon,
-                                    onLaunchApp = launchAppOrIphoneFeature,
-                                    onAddAppToHome = { pkg ->
-                                        viewModel.addAppToPage(pkg, 0)
-                                    },
-                                    onChangeIconClick = { app -> appForIconPicker = app }
-                                )
+                                    page in 1..homePageCount -> {
+                                        val homeIdx = page - 1
+                                        val pageApps = remember(uiState.homeAppPages, uiState.appMap, homeIdx) {
+                                            uiState.homeAppPages.getOrElse(homeIdx) { emptyList() }
+                                                .mapNotNull { uiState.appMap[it] }
+                                        }
+                                        val pageWidgets = remember(uiState.widgets, homeIdx) {
+                                            uiState.widgets.filter { it.pageIndex == homeIdx }
+                                        }
+                                        val pageFolders = remember(uiState.folders, homeIdx) {
+                                            uiState.folders.filter { it.pageIndex == homeIdx }
+                                        }
+
+                                        HomeGridPage(
+                                            homePageIndex = homeIdx,
+                                            widgets = pageWidgets,
+                                            folders = pageFolders,
+                                            apps = pageApps,
+                                            appMap = uiState.appMap,
+                                            settings = uiState.settings,
+                                            customIconOverrides = uiState.customAppIcons,
+                                            battery = battery,
+                                            connectivity = connectivity,
+                                            timeMillis = timeMillis,
+                                            notes = uiState.notes,
+                                            deviceSteps = deviceSteps,
+                                            activityPermissionGranted = uiState.permissions.activityRecognitionGranted,
+                                            torchOn = torchOn,
+                                            isEditMode = uiState.isEditMode,
+                                            getIcon = viewModel::getAppIcon,
+                                            onTapEmptySpace = {
+                                                if (uiState.isEditMode) viewModel.setEditMode(false)
+                                            },
+                                            onLongPressEmptySpace = {
+                                                viewModel.setEditMode(!uiState.isEditMode)
+                                            },
+                                            onLaunchApp = launchAppOrIphoneFeature,
+                                            onEnterEditMode = { viewModel.setEditMode(true) },
+                                            onRemoveApp = { pkg -> viewModel.removeAppFromPage(pkg, homeIdx) },
+                                            onToggleDockPin = viewModel::toggleDockPin,
+                                            onOpenAppInfo = viewModel.appRepository::openAppInfo,
+                                            onChangeIconClick = { app -> appForIconPicker = app },
+                                            onAddToFolder = { pkg ->
+                                                viewModel.createOrAddFolder("Favorites", homeIdx, pkg)
+                                                viewModel.removeAppFromPage(pkg, homeIdx)
+                                            },
+                                            onOpenFolder = { folder -> activeFolder = folder },
+                                            onRemoveWidget = viewModel::removeWidget,
+                                            onCycleWidgetSize = viewModel::cycleWidgetSize,
+                                            onOpenWeatherEditor = { showWeatherDialog = true },
+                                            onOpenNoteDialog = { showAddNoteDialog = true },
+                                            onToggleNote = viewModel::toggleNoteDone,
+                                            onPickWidgetPhoto = {
+                                                val existingUri = uiState.settings.widgetPhotoUri
+                                                if (existingUri != null) {
+                                                    editorState = Triple(Uri.parse(existingUri), false, "Original")
+                                                } else {
+                                                    widgetPhotoPicker.launch(
+                                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                    )
+                                                }
+                                            },
+                                            onLogMove = viewModel::logMoveMinutes,
+                                            onLogWater = viewModel::logWaterGlass,
+                                            onRequestStepsPermission = requestStepsIfNeeded,
+                                            onToggleTorch = toggleTorchAction,
+                                            onOpenSystemAction = viewModel.appRepository::openSystemAction,
+                                            onOpenCamera = openCameraAction,
+                                            onOpenBatteryIsland = {
+                                                viewModel.selectIslandMode(DynamicIslandActivity.BATTERY)
+                                            }
+                                        )
+                                    }
+
+                                    else -> {
+                                        AppLibraryPage(
+                                            categorizedApps = uiState.categorizedApps,
+                                            allApps = uiState.installedApps,
+                                            settings = uiState.settings,
+                                            customIconOverrides = uiState.customAppIcons,
+                                            getIcon = viewModel::getAppIcon,
+                                            onLaunchApp = launchAppOrIphoneFeature,
+                                            onAddAppToHome = { pkg ->
+                                                viewModel.addAppToPage(pkg, 0)
+                                            },
+                                            onChangeIconClick = { app -> appForIconPicker = app }
+                                        )
+                                    }
+                                }
                             }
                         }
+                    }
+
+                    // Page Dots + Search Pill (shown on Home Pages)
+                    if (!isOnAppLibrary && !isOnTodayPage) {
+                        PageIndicatorAndSearchPill(
+                            totalPages = totalPages,
+                            currentPage = pagerState.currentPage,
+                            compactHeight = isCompactHeight,
+                            onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
+                            onOpenSearch = { showSpotlight = true },
+                            onOpenPermissionsHub = { showPermissionsSheet = true },
+                            showSetupBadge = !uiState.isDefaultLauncher ||
+                                !uiState.permissions.accessibilityNavEnabled ||
+                                !uiState.permissions.writeSettingsGranted
+                        )
+                    }
+
+                    if (!isOnAppLibrary) {
+                        GlassDockBar(
+                            dockApps = uiState.dockPackages.mapNotNull { uiState.appMap[it] },
+                            settings = uiState.settings,
+                            customIconOverrides = uiState.customAppIcons,
+                            isEditMode = uiState.isEditMode,
+                            isWideScreen = isWideScreen,
+                            getIcon = viewModel::getAppIcon,
+                            onLaunchApp = launchAppOrIphoneFeature,
+                            onEnterEditMode = { viewModel.setEditMode(true) },
+                            onToggleDockPin = viewModel::toggleDockPin,
+                            onOpenAppInfo = viewModel.appRepository::openAppInfo,
+                            onChangeIconClick = { app -> appForIconPicker = app },
+                            onOpenAppLibrary = {
+                                scope.launch { pagerState.animateScrollToPage(totalPages - 1) }
+                            }
+                        )
+                    }
+
+                    // iPhone Bottom Home Indicator Gesture Bar (replaces Android nav bar inside launcher!)
+                    if (useIphoneNav) {
+                        IphoneHomeIndicatorBar(
+                            hapticsEnabled = uiState.settings.hapticsEnabled,
+                            onSwipeUp = {
+                                if (pagerState.currentPage != 1) {
+                                    scope.launch { pagerState.animateScrollToPage(1) }
+                                } else {
+                                    showAppSwitcher = true
+                                }
+                            },
+                            onSwipeLeft = {
+                                val next = (pagerState.currentPage + 1).coerceAtMost(totalPages - 1)
+                                scope.launch { pagerState.animateScrollToPage(next) }
+                            },
+                            onSwipeRight = {
+                                val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
+                                scope.launch { pagerState.animateScrollToPage(prev) }
+                            },
+                            onTapPill = {
+                                showAppSwitcher = true
+                            },
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
                     }
                 }
-            }
-
-            // Page Dots + Search Pill (shown on Home Pages)
-            if (!isOnAppLibrary && !isOnTodayPage) {
-                PageIndicatorAndSearchPill(
-                    totalPages = totalPages,
-                    currentPage = pagerState.currentPage,
-                    onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
-                    onOpenSearch = { showSpotlight = true },
-                    onOpenPermissionsHub = { showPermissionsSheet = true },
-                    showSetupBadge = !uiState.isDefaultLauncher || !uiState.permissions.accessibilityNavEnabled
-                )
-            }
-
-            if (!isOnAppLibrary) {
-                GlassDockBar(
-                    dockApps = uiState.dockPackages.mapNotNull { uiState.appMap[it] },
-                    settings = uiState.settings,
-                    customIconOverrides = uiState.customAppIcons,
-                    isEditMode = uiState.isEditMode,
-                    getIcon = viewModel::getAppIcon,
-                    onLaunchApp = launchAppOrIphoneFeature,
-                    onEnterEditMode = { viewModel.setEditMode(true) },
-                    onToggleDockPin = viewModel::toggleDockPin,
-                    onOpenAppInfo = viewModel.appRepository::openAppInfo,
-                    onChangeIconClick = { app -> appForIconPicker = app },
-                    onOpenAppLibrary = {
-                        scope.launch { pagerState.animateScrollToPage(totalPages - 1) }
-                    }
-                )
-            }
-
-            // iPhone Bottom Home Indicator Gesture Bar (replaces Android nav bar inside launcher!)
-            if (useIphoneNav) {
-                IphoneHomeIndicatorBar(
-                    hapticsEnabled = uiState.settings.hapticsEnabled,
-                    onSwipeUp = {
-                        if (pagerState.currentPage != 1) {
-                            scope.launch { pagerState.animateScrollToPage(1) }
-                        } else {
-                            showAppSwitcher = true
-                        }
-                    },
-                    onSwipeLeft = {
-                        val next = (pagerState.currentPage + 1).coerceAtMost(totalPages - 1)
-                        scope.launch { pagerState.animateScrollToPage(next) }
-                    },
-                    onSwipeRight = {
-                        val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
-                        scope.launch { pagerState.animateScrollToPage(prev) }
-                    },
-                    onTapPill = {
-                        showAppSwitcher = true
-                    },
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
             }
         }
 
@@ -662,6 +793,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                     onToggleTorch = toggleTorchAction,
                     onCycleFocus = viewModel::cycleFocusMode,
                     onToggleEco = viewModel::toggleEcoBatteryMode,
+                    onToggleUltraPowerSaver = viewModel::toggleUltraPowerSaver,
                     onMediaPlayPause = viewModel::dispatchMediaPlayPause,
                     onMediaNext = viewModel::dispatchMediaNext,
                     onMediaPrevious = viewModel::dispatchMediaPrevious,
@@ -679,7 +811,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                     onRequestBluetoothPermission = requestBluetoothIfNeeded,
                     onRequestWriteSettings = { PermissionAndDeviceHelper.openWriteSettingsScreen(context) },
                     onOpenPermissionsAndNav = { showPermissionsSheet = true },
-                    onSetDefaultLauncher = viewModel.appRepository::openHomeLauncherPicker
+                    onSetDefaultLauncher = launchDefaultHomePrompt
                 )
             }
         }
@@ -828,6 +960,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
             onDismiss = { showCustomizeSheet = false },
             onSelectIconStyle = viewModel::updateIconStyle,
             onToggleUseIphoneIcons = viewModel::toggleUseIphoneIcons,
+            onSelectFontStyle = viewModel::updateFontStyle,
             onSelectTintColor = viewModel::updateTintColor,
             onSelectWallpaper = viewModel::updateWallpaperPreset,
             onPickCustomWallpaper = {
@@ -836,9 +969,10 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                 )
             },
             onToggleEcoMode = viewModel::toggleEcoBatteryMode,
+            onToggleUltraPowerSaver = viewModel::toggleUltraPowerSaver,
             onToggleDynamicIslandAlwaysShow = viewModel::toggleDynamicIslandAlwaysShow,
             onToggleHaptics = viewModel::toggleHaptics,
-            onSetDefaultLauncher = viewModel.appRepository::openHomeLauncherPicker,
+            onSetDefaultLauncher = launchDefaultHomePrompt,
             onOpenPermissionsAndNav = { showPermissionsSheet = true }
         )
     }
@@ -849,12 +983,14 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
             permissions = uiState.permissions,
             onDismiss = { showPermissionsSheet = false },
             onSelectNavigationMode = viewModel::setNavigationMode,
-            onRequestDefaultHome = viewModel.appRepository::openHomeLauncherPicker,
+            onRequestAllRuntimePermissions = requestAllMissingRuntimePermissions,
+            onRequestDefaultHome = launchDefaultHomePrompt,
             onRequestAccessibilityNav = { AeroNavigationService.openAccessibilitySettings(context) },
             onRequestNotifications = requestNotificationsIfNeeded,
             onRequestBluetooth = requestBluetoothIfNeeded,
             onRequestLocation = requestLocationAndSyncWeather,
             onRequestActivityRecognition = requestStepsIfNeeded,
+            onRequestCameraAndAudio = requestCameraAndAudio,
             onRequestWriteSettings = { PermissionAndDeviceHelper.openWriteSettingsScreen(context) },
             onOpenAndroidGestureSettings = { PermissionAndDeviceHelper.openSystemNavigationSettings(context) }
         )
@@ -952,6 +1088,10 @@ private fun EdgeSwipeBackContainer(
 
 @Composable
 private fun WallpaperBackdrop(settings: LauncherSettings) {
+    if (settings.ultraPowerSaver) {
+        Box(modifier = Modifier.fillMaxSize().background(PureOledBlack))
+        return
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         when (settings.wallpaperPreset) {
             WallpaperPreset.OLED_BLACK -> {
@@ -1037,13 +1177,14 @@ private fun TopIslandHeader(
     onToggleTorch: () -> Unit,
     onCycleFocus: () -> Unit,
     onToggleEco: () -> Unit,
-    onOpenControlCenter: () -> Unit
+    onToggleUltraPowerSaver: () -> Unit,
+    onOpenControlCenter: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timeMillis))
 
     Box(
-        modifier = Modifier
-            .widthIn(max = 600.dp)
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
@@ -1112,6 +1253,7 @@ private fun TopIslandHeader(
             torchOn = torchOn,
             focusModeName = uiState.settings.focusModeName,
             ecoBatteryMode = uiState.settings.ecoBatteryMode,
+            ultraPowerSaver = uiState.settings.ultraPowerSaver,
             alwaysVisible = uiState.settings.dynamicIslandAlwaysShow,
             hapticsEnabled = uiState.settings.hapticsEnabled,
             onToggleExpand = onToggleIslandExpand,
@@ -1125,9 +1267,201 @@ private fun TopIslandHeader(
             onToggleTorch = onToggleTorch,
             onCycleFocus = onCycleFocus,
             onToggleEco = onToggleEco,
+            onToggleUltraPowerSaver = onToggleUltraPowerSaver,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun UltraPowerSaverHome(
+    timeMillis: Long,
+    battery: com.example.model.BatteryTelemetry,
+    installedApps: List<InstalledApp>,
+    torchOn: Boolean,
+    modifier: Modifier = Modifier,
+    onLaunchApp: (InstalledApp) -> Unit,
+    onOpenCamera: () -> Unit,
+    onToggleTorch: () -> Unit,
+    onOpenControlCenter: () -> Unit,
+    onExitUltraPowerSaver: () -> Unit
+) {
+    val date = Date(timeMillis)
+    val clockText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+    val dateText = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(date)
+
+    val essentialApps = remember(installedApps) {
+        val keywords = listOf("dialer", "phone", "contacts", "messaging", "mms", "messages", "camera", "clock", "alarm", "settings", "chrome", "browser")
+        val prioritized = installedApps.filter { app ->
+            val target = "${app.packageName} ${app.label}".lowercase(Locale.US)
+            keywords.any { target.contains(it) }
+        }
+        (prioritized + installedApps).distinctBy { it.packageName }.take(8)
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .background(PureOledBlack)
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .testTag("ultra_power_saver_home")
+    ) {
+        val gridCols = if (maxWidth >= 600.dp) 4 else 2
+        val compactClock = maxHeight < 520.dp
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Minimalist OLED Clock + Battery Header
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(EmeraldGreen.copy(alpha = 0.14f))
+                        .border(1.dp, EmeraldGreen.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BatterySaver,
+                        contentDescription = null,
+                        tint = EmeraldGreen,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "ULTRA POWER SAVER • ${battery.levelPercent}%",
+                        color = EmeraldGreen,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    text = clockText,
+                    color = Color.White,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = if (compactClock) 46.sp else 64.sp,
+                        fontFeatureSettings = "tnum"
+                    )
+                )
+                Text(
+                    text = "$dateText • ${battery.chargingSource} • 0% idle animations",
+                    color = Color.White.copy(alpha = 0.65f),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+
+            // Essential Apps Grid (High-Contrast Monochrome OLED Tiles)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(gridCols),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(essentialApps, key = { it.packageName }) { app ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF0A0D12))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                            .clickable { onLaunchApp(app) }
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Apps,
+                            contentDescription = app.label,
+                            tint = EmeraldGreen,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = app.label,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // Quick Utility & Exit Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                UltraActionPill(
+                    icon = Icons.Rounded.CameraAlt,
+                    label = "Camera",
+                    accent = Color.White,
+                    onClick = onOpenCamera,
+                    modifier = Modifier.weight(1f)
+                )
+                UltraActionPill(
+                    icon = if (torchOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
+                    label = if (torchOn) "Torch On" else "Torch",
+                    accent = if (torchOn) EmeraldGreen else Color.White,
+                    onClick = onToggleTorch,
+                    modifier = Modifier.weight(1f)
+                )
+                UltraActionPill(
+                    icon = Icons.Rounded.Tune,
+                    label = "Controls",
+                    accent = CyanGlow,
+                    onClick = onOpenControlCenter,
+                    modifier = Modifier.weight(1f)
+                )
+                UltraActionPill(
+                    icon = Icons.Rounded.PowerSettingsNew,
+                    label = "Exit",
+                    accent = EmeraldGreen,
+                    onClick = onExitUltraPowerSaver,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("ultra_power_exit_btn")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UltraActionPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF0E1218))
+            .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = label,
+            color = accent,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1174,86 +1508,97 @@ private fun HomeGridPage(
     onOpenCamera: () -> Unit,
     onOpenBatteryIsland: () -> Unit
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(4),
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(isEditMode) {
-                detectTapGestures(
-                    onTap = { onTapEmptySpace() },
-                    onLongPress = { onLongPressEmptySpace() }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val columns = when {
+            maxWidth >= 880.dp -> 8
+            maxWidth >= 620.dp -> 6
+            maxWidth >= 340.dp -> 4
+            else -> 3
+        }
+        val horizontalPadding = if (maxWidth >= 620.dp) 22.dp else 16.dp
+        val spacing = if (maxWidth >= 620.dp) 16.dp else 12.dp
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(isEditMode) {
+                    detectTapGestures(
+                        onTap = { onTapEmptySpace() },
+                        onLongPress = { onLongPressEmptySpace() }
+                    )
+                }
+                .testTag("home_page_$homePageIndex"),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            items(
+                items = widgets,
+                key = { it.id },
+                span = { widget -> GridItemSpan(widget.size.columnSpan.coerceAtMost(columns)) }
+            ) { widget ->
+                LauncherWidgetCard(
+                    widget = widget,
+                    settings = settings,
+                    battery = battery,
+                    connectivity = connectivity,
+                    timeMillis = timeMillis,
+                    notes = notes,
+                    deviceSteps = deviceSteps,
+                    activityPermissionGranted = activityPermissionGranted,
+                    torchOn = torchOn,
+                    isEditMode = isEditMode,
+                    onRemove = { onRemoveWidget(widget.id) },
+                    onCycleSize = { onCycleWidgetSize(widget.id) },
+                    onOpenWeatherEditor = onOpenWeatherEditor,
+                    onOpenNoteDialog = onOpenNoteDialog,
+                    onToggleNote = onToggleNote,
+                    onPickWidgetPhoto = onPickWidgetPhoto,
+                    onLogMove = onLogMove,
+                    onLogWater = onLogWater,
+                    onRequestStepsPermission = onRequestStepsPermission,
+                    onToggleTorch = onToggleTorch,
+                    onOpenSystemAction = onOpenSystemAction,
+                    onOpenCamera = onOpenCamera,
+                    onOpenBatteryIsland = onOpenBatteryIsland
                 )
             }
-            .testTag("home_page_$homePageIndex"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        items(
-            items = widgets,
-            key = { it.id },
-            span = { widget -> GridItemSpan(widget.size.columnSpan) }
-        ) { widget ->
-            LauncherWidgetCard(
-                widget = widget,
-                settings = settings,
-                battery = battery,
-                connectivity = connectivity,
-                timeMillis = timeMillis,
-                notes = notes,
-                deviceSteps = deviceSteps,
-                activityPermissionGranted = activityPermissionGranted,
-                torchOn = torchOn,
-                isEditMode = isEditMode,
-                onRemove = { onRemoveWidget(widget.id) },
-                onCycleSize = { onCycleWidgetSize(widget.id) },
-                onOpenWeatherEditor = onOpenWeatherEditor,
-                onOpenNoteDialog = onOpenNoteDialog,
-                onToggleNote = onToggleNote,
-                onPickWidgetPhoto = onPickWidgetPhoto,
-                onLogMove = onLogMove,
-                onLogWater = onLogWater,
-                onRequestStepsPermission = onRequestStepsPermission,
-                onToggleTorch = onToggleTorch,
-                onOpenSystemAction = onOpenSystemAction,
-                onOpenCamera = onOpenCamera,
-                onOpenBatteryIsland = onOpenBatteryIsland
-            )
-        }
 
-        items(
-            items = folders,
-            key = { it.id }
-        ) { folder ->
-            FolderIconItem(
-                folder = folder,
-                appMap = appMap,
-                getIcon = getIcon,
-                settings = settings,
-                customIconOverrides = customIconOverrides,
-                onClick = { onOpenFolder(folder) }
-            )
-        }
+            items(
+                items = folders,
+                key = { it.id }
+            ) { folder ->
+                FolderIconItem(
+                    folder = folder,
+                    appMap = appMap,
+                    getIcon = getIcon,
+                    settings = settings,
+                    customIconOverrides = customIconOverrides,
+                    onClick = { onOpenFolder(folder) }
+                )
+            }
 
-        items(
-            items = apps,
-            key = { "${homePageIndex}_${it.packageName}" }
-        ) { app ->
-            AppIconItem(
-                app = app,
-                iconBitmap = getIcon(app.packageName),
-                settings = settings,
-                customIconOverrides = customIconOverrides,
-                isEditMode = isEditMode,
-                showLabel = true,
-                onLaunch = { onLaunchApp(app) },
-                onEnterEditMode = onEnterEditMode,
-                onRemoveFromHome = { onRemoveApp(app.packageName) },
-                onToggleDockPin = { onToggleDockPin(app.packageName) },
-                onOpenAppInfo = { onOpenAppInfo(app.packageName) },
-                onChangeIconClick = { onChangeIconClick(app) },
-                onAddToFolder = { onAddToFolder(app.packageName) }
-            )
+            items(
+                items = apps,
+                key = { "${homePageIndex}_${it.packageName}" }
+            ) { app ->
+                AppIconItem(
+                    app = app,
+                    iconBitmap = getIcon(app.packageName),
+                    settings = settings,
+                    customIconOverrides = customIconOverrides,
+                    isEditMode = isEditMode,
+                    showLabel = true,
+                    onLaunch = { onLaunchApp(app) },
+                    onEnterEditMode = onEnterEditMode,
+                    onRemoveFromHome = { onRemoveApp(app.packageName) },
+                    onToggleDockPin = { onToggleDockPin(app.packageName) },
+                    onOpenAppInfo = { onOpenAppInfo(app.packageName) },
+                    onChangeIconClick = { onChangeIconClick(app) },
+                    onAddToFolder = { onAddToFolder(app.packageName) }
+                )
+            }
         }
     }
 }
@@ -1262,6 +1607,7 @@ private fun HomeGridPage(
 private fun PageIndicatorAndSearchPill(
     totalPages: Int,
     currentPage: Int,
+    compactHeight: Boolean,
     onSelectPage: (Int) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenPermissionsHub: () -> Unit,
@@ -1269,7 +1615,7 @@ private fun PageIndicatorAndSearchPill(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(bottom = 6.dp)
+        modifier = Modifier.padding(bottom = if (compactHeight) 2.dp else 6.dp)
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1286,7 +1632,9 @@ private fun PageIndicatorAndSearchPill(
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        if (!compactHeight) {
+            Spacer(Modifier.height(6.dp))
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1352,6 +1700,7 @@ private fun GlassDockBar(
     settings: LauncherSettings,
     customIconOverrides: Map<String, IphoneIconType>,
     isEditMode: Boolean,
+    isWideScreen: Boolean,
     getIcon: (String) -> androidx.compose.ui.graphics.ImageBitmap?,
     onLaunchApp: (InstalledApp) -> Unit,
     onEnterEditMode: () -> Unit,
@@ -1362,7 +1711,7 @@ private fun GlassDockBar(
 ) {
     Row(
         modifier = Modifier
-            .widthIn(max = 580.dp)
+            .widthIn(max = if (isWideScreen) 720.dp else 580.dp)
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(30.dp))

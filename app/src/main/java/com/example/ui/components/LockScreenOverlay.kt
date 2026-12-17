@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,7 +73,7 @@ fun LockScreenOverlay(
     val dateHeader = SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(date)
     val clockText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -84,11 +86,15 @@ fun LockScreenOverlay(
             .padding(horizontal = 24.dp, vertical = 20.dp)
             .testTag("lock_screen_overlay")
     ) {
+        val compactHeight = maxHeight < 520.dp
+        val clockSize = if (compactHeight) 60.sp else 84.sp
+
         Column(
             modifier = Modifier
+                .widthIn(max = 580.dp)
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .padding(top = 48.dp),
+                .padding(top = if (compactHeight) 14.dp else 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -100,8 +106,8 @@ fun LockScreenOverlay(
                 text = clockText,
                 color = Color.White.copy(alpha = 0.94f),
                 style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 84.sp,
-                    lineHeight = 88.sp,
+                    fontSize = clockSize,
+                    lineHeight = if (compactHeight) 64.sp else 88.sp,
                     fontFeatureSettings = "tnum"
                 )
             )
@@ -131,6 +137,7 @@ fun LockScreenOverlay(
         // Bottom Lock Screen Action Buttons & Unlock Pill
         Column(
             modifier = Modifier
+                .widthIn(max = 580.dp)
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter),
             horizontalAlignment = Alignment.CenterHorizontally

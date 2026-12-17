@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +67,7 @@ fun TodayViewPage(
     onOpenAddWidget: () -> Unit,
     onOpenCustomize: () -> Unit,
     onToggleEcoMode: () -> Unit,
+    onToggleUltraPowerSaver: () -> Unit,
     onRemoveWidget: (String) -> Unit,
     onCycleWidgetSize: (String) -> Unit,
     onOpenWeatherEditor: () -> Unit,
@@ -82,13 +85,19 @@ fun TodayViewPage(
 ) {
     val dateHeader = SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date(timeMillis))
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("today_view_page"),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
+        val hPadding = if (maxWidth >= 600.dp) 24.dp else 18.dp
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = 760.dp)
+                .fillMaxSize()
+                .testTag("today_view_page"),
+            contentPadding = PaddingValues(start = hPadding, end = hPadding, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         item {
             Row(
                 modifier = Modifier
@@ -187,6 +196,38 @@ fun TodayViewPage(
                     color = Color.White.copy(alpha = 0.72f),
                     style = MaterialTheme.typography.bodyMedium
                 )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            if (settings.ultraPowerSaver) EmeraldGreen.copy(alpha = 0.2f)
+                            else Color.White.copy(alpha = 0.06f)
+                        )
+                        .clickable(onClick = onToggleUltraPowerSaver)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Ultra Power Saver",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Pitch-black minimal home with essential apps only",
+                            color = if (settings.ultraPowerSaver) EmeraldGreen else Color.White.copy(alpha = 0.65f),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.ultraPowerSaver,
+                        onCheckedChange = { onToggleUltraPowerSaver() },
+                        modifier = Modifier.testTag("today_ultra_power_switch")
+                    )
+                }
             }
         }
 
@@ -257,6 +298,7 @@ fun TodayViewPage(
                     Text("Customize", color = Color.White, style = MaterialTheme.typography.labelMedium)
                 }
             }
+        }
         }
     }
 }

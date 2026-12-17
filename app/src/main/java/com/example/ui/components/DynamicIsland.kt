@@ -89,6 +89,7 @@ fun DynamicIslandBar(
     torchOn: Boolean,
     focusModeName: String,
     ecoBatteryMode: Boolean,
+    ultraPowerSaver: Boolean = false,
     alwaysVisible: Boolean,
     hapticsEnabled: Boolean,
     onToggleExpand: () -> Unit,
@@ -102,6 +103,7 @@ fun DynamicIslandBar(
     onToggleTorch: () -> Unit,
     onCycleFocus: () -> Unit,
     onToggleEco: () -> Unit,
+    onToggleUltraPowerSaver: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val hasActiveLiveEvent = islandState.timerRunning ||
@@ -111,8 +113,8 @@ fun DynamicIslandBar(
         focusModeName != "Off" ||
         islandState.statusBanner != null
 
-    if (!alwaysVisible && !hasActiveLiveEvent && !islandState.expanded) {
-        Spacer(modifier = modifier.height(36.dp))
+    if ((ultraPowerSaver || !alwaysVisible) && !hasActiveLiveEvent && !islandState.expanded) {
+        Spacer(modifier = modifier.height(if (ultraPowerSaver) 12.dp else 36.dp))
         return
     }
 
@@ -181,6 +183,7 @@ fun DynamicIslandBar(
                         torchOn = torchOn,
                         focusModeName = focusModeName,
                         ecoBatteryMode = ecoBatteryMode,
+                        ultraPowerSaver = ultraPowerSaver,
                         onCollapse = onToggleExpand,
                         onSelectMode = onSelectMode,
                         onMediaPlayPause = onMediaPlayPause,
@@ -191,7 +194,8 @@ fun DynamicIslandBar(
                         onTimerPreset = onTimerPreset,
                         onToggleTorch = onToggleTorch,
                         onCycleFocus = onCycleFocus,
-                        onToggleEco = onToggleEco
+                        onToggleEco = onToggleEco,
+                        onToggleUltraPowerSaver = onToggleUltraPowerSaver
                     )
                 }
             }
@@ -393,6 +397,7 @@ private fun ExpandedDynamicIslandContent(
     torchOn: Boolean,
     focusModeName: String,
     ecoBatteryMode: Boolean,
+    ultraPowerSaver: Boolean,
     onCollapse: () -> Unit,
     onSelectMode: (DynamicIslandActivity) -> Unit,
     onMediaPlayPause: () -> Unit,
@@ -403,7 +408,8 @@ private fun ExpandedDynamicIslandContent(
     onTimerPreset: (Int) -> Unit,
     onToggleTorch: () -> Unit,
     onCycleFocus: () -> Unit,
-    onToggleEco: () -> Unit
+    onToggleEco: () -> Unit,
+    onToggleUltraPowerSaver: () -> Unit
 ) {
     val activeTab = if (islandState.activeMode == DynamicIslandActivity.IDLE) {
         DynamicIslandActivity.MEDIA
@@ -610,6 +616,14 @@ private fun ExpandedDynamicIslandContent(
                         active = focusModeName != "Off",
                         accent = VioletIndigo,
                         onClick = onCycleFocus,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickIslandPillButton(
+                        icon = Icons.Rounded.Bolt,
+                        label = if (ultraPowerSaver) "Ultra On" else "Ultra",
+                        active = ultraPowerSaver,
+                        accent = EmeraldGreen,
+                        onClick = onToggleUltraPowerSaver,
                         modifier = Modifier.weight(1f)
                     )
                 }

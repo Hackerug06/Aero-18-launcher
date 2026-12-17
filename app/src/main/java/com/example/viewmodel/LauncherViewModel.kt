@@ -15,6 +15,7 @@ import com.example.model.DynamicIslandActivity
 import com.example.model.IconStyleMode
 import com.example.model.InstalledApp
 import com.example.model.IphoneIconType
+import com.example.model.LauncherFontStyle
 import com.example.model.LauncherSettings
 import com.example.model.NavigationMode
 import com.example.model.QuickNote
@@ -70,6 +71,7 @@ data class LauncherUiState(
     val mathResult: String? = null,
     val dynamicIsland: DynamicIslandUiState = DynamicIslandUiState(),
     val isDefaultLauncher: Boolean = false,
+    val permissionsPrompted: Boolean = false,
     val permissions: PermissionSummary = PermissionSummary(
         isDefaultHome = false,
         accessibilityNavEnabled = false,
@@ -77,6 +79,8 @@ data class LauncherUiState(
         bluetoothConnectGranted = true,
         coarseLocationGranted = false,
         activityRecognitionGranted = true,
+        cameraGranted = false,
+        recordAudioGranted = false,
         writeSettingsGranted = false
     )
 )
@@ -137,6 +141,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             mathResult = evaluateQuickMath(query),
             dynamicIsland = island,
             isDefaultLauncher = perms.isDefaultHome,
+            permissionsPrompted = persisted.permissionsPrompted,
             permissions = perms
         )
     }.stateIn(
@@ -175,6 +180,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             bluetoothConnectGranted = PermissionAndDeviceHelper.hasBluetoothConnectPermission(ctx),
             coarseLocationGranted = PermissionAndDeviceHelper.hasCoarseLocationPermission(ctx),
             activityRecognitionGranted = PermissionAndDeviceHelper.hasActivityRecognitionPermission(ctx),
+            cameraGranted = PermissionAndDeviceHelper.hasCameraPermission(ctx),
+            recordAudioGranted = PermissionAndDeviceHelper.hasRecordAudioPermission(ctx),
             writeSettingsGranted = PermissionAndDeviceHelper.canWriteSystemSettings(ctx)
         )
     }
@@ -438,6 +445,30 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 next.copy(ecoBatteryMode = enabled)
             }
         }
+    }
+
+    fun toggleUltraPowerSaver() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { next ->
+                val enabled = !next.ultraPowerSaver
+                showIslandBanner(if (enabled) "Ultra Power Saver On" else "Ultra Power Saver Off")
+                next.copy(
+                    ultraPowerSaver = enabled,
+                    ecoBatteryMode = if (enabled) true else next.ecoBatteryMode
+                )
+            }
+        }
+    }
+
+    fun updateFontStyle(fontStyle: LauncherFontStyle) {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { it.copy(fontStyle = fontStyle) }
+        }
+        showIslandBanner("Font: ${fontStyle.label}")
+    }
+
+    fun markPermissionsPrompted() {
+        viewModelScope.launch { prefsRepo.markPermissionsPrompted() }
     }
 
     fun toggleDynamicIslandAlwaysShow() {

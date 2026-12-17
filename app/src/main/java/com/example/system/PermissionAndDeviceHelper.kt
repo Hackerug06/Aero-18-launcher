@@ -44,7 +44,9 @@ data class PermissionSummary(
     val bluetoothConnectGranted: Boolean,
     val coarseLocationGranted: Boolean,
     val activityRecognitionGranted: Boolean,
-    val writeSettingsGranted: Boolean
+    val cameraGranted: Boolean = false,
+    val recordAudioGranted: Boolean = false,
+    val writeSettingsGranted: Boolean = false
 )
 
 object PermissionAndDeviceHelper {
@@ -71,6 +73,33 @@ object PermissionAndDeviceHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             hasPermission(context, Manifest.permission.ACTIVITY_RECOGNITION)
         } else true
+
+    fun hasCameraPermission(context: Context): Boolean =
+        hasPermission(context, Manifest.permission.CAMERA)
+
+    fun hasRecordAudioPermission(context: Context): Boolean =
+        hasPermission(context, Manifest.permission.RECORD_AUDIO)
+
+    fun missingRuntimePermissions(context: Context): List<String> = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationsPermission(context)) {
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasBluetoothConnectPermission(context)) {
+            add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+        if (!hasCoarseLocationPermission(context)) {
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasActivityRecognitionPermission(context)) {
+            add(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+        if (!hasCameraPermission(context)) {
+            add(Manifest.permission.CAMERA)
+        }
+        if (!hasRecordAudioPermission(context)) {
+            add(Manifest.permission.RECORD_AUDIO)
+        }
+    }
 
     fun canWriteSystemSettings(context: Context): Boolean =
         Settings.System.canWrite(context)
@@ -115,6 +144,19 @@ object PermissionAndDeviceHelper {
         }
     }
 
+    fun isAutoRotateEnabled(context: Context): Boolean = runCatching {
+        Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+    }.getOrDefault(false)
+
+    fun toggleAutoRotate(context: Context): Boolean {
+        if (!canWriteSystemSettings(context)) return false
+        return runCatching {
+            val next = if (isAutoRotateEnabled(context)) 0 else 1
+            Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, next)
+            true
+        }.getOrDefault(false)
+    }
+
     fun applyIphoneSystemNavigationBars(activity: Activity?, useIphoneGestures: Boolean) {
         val window = activity?.window ?: return
         val controller = WindowCompat.getInsetsController(window, window.decorView)
@@ -129,13 +171,15 @@ object PermissionAndDeviceHelper {
 
     fun openSystemNavigationSettings(context: Context) {
         val candidates = listOf(
-            "com.android.settings.SEARCH_RESULT_TRAMPOLINE",
-            Settings.ACTION_DISPLAY_SETTINGS,
-            Settings.ACTION_SETTINGS
+            Intent("com.android.settings.GESTURE_NAVIGATION_SETTINGS"),
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+            Intent(Settings.ACTION_DISPLAY_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
         )
-        for (action in candidates) {
+        for (intent in candidates) {
             val launched = runCatching {
-                context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
                 true
             }.getOrDefault(false)
             if (launched) return

@@ -27,6 +27,11 @@ import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,16 +66,24 @@ fun PermissionsAndNavigationSheet(
     permissions: PermissionSummary,
     onDismiss: () -> Unit,
     onSelectNavigationMode: (NavigationMode) -> Unit,
+    onRequestAllRuntimePermissions: () -> Unit,
     onRequestDefaultHome: () -> Unit,
     onRequestAccessibilityNav: () -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestBluetooth: () -> Unit,
     onRequestLocation: () -> Unit,
     onRequestActivityRecognition: () -> Unit,
+    onRequestCameraAndAudio: () -> Unit,
     onRequestWriteSettings: () -> Unit,
     onOpenAndroidGestureSettings: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val anyRuntimeMissing = !permissions.notificationsGranted ||
+        !permissions.bluetoothConnectGranted ||
+        !permissions.coarseLocationGranted ||
+        !permissions.activityRecognitionGranted ||
+        !permissions.cameraGranted ||
+        !permissions.recordAudioGranted
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -81,6 +94,7 @@ fun PermissionsAndNavigationSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = 600.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .testTag("permissions_nav_sheet"),
@@ -91,12 +105,23 @@ fun PermissionsAndNavigationSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("iPhone Navigation & Permissions", style = MaterialTheme.typography.titleLarge, color = Color.White)
                     Text("Granted only where needed • 0% background drain", style = MaterialTheme.typography.labelSmall, color = EmeraldGreen)
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+                }
+            }
+
+            if (anyRuntimeMissing) {
+                Button(
+                    onClick = onRequestAllRuntimePermissions,
+                    colors = ButtonDefaults.buttonColors(containerColor = SapphireBlue),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Allow All Device Permissions", color = Color.White)
                 }
             }
 
@@ -140,33 +165,44 @@ fun PermissionsAndNavigationSheet(
             )
 
             Spacer(Modifier.height(4.dp))
-            Text("Essential System Access", style = MaterialTheme.typography.titleMedium, color = CyanGlow)
+            Text("Default Launcher & Navigation Bar", style = MaterialTheme.typography.titleMedium, color = CyanGlow)
 
             PermissionActionRow(
                 icon = Icons.Rounded.Home,
                 title = "Default Home Launcher",
-                subtitle = "Replace Android Home screen with Aero 18",
+                subtitle = "Set Aero 18 as your device's default Home screen",
                 granted = permissions.isDefaultHome,
                 accent = SapphireBlue,
                 onClick = onRequestDefaultHome
             )
             PermissionActionRow(
                 icon = Icons.Rounded.AccessibilityNew,
-                title = "System-Wide iPhone Nav Actions",
-                subtitle = "Unlock System Recents, Shade & Lock Screen",
+                title = "System Navigation Bar Service",
+                subtitle = "Enable iPhone Back, Home, Recents & Lock actions",
                 granted = permissions.accessibilityNavEnabled,
                 accent = CyanGlow,
                 onClick = onRequestAccessibilityNav
             )
             PermissionActionRow(
                 icon = Icons.Rounded.Gesture,
-                title = "Android System Gesture Nav",
-                subtitle = "Switch device bar from 3-buttons to Gestures",
+                title = "System Navigation Bar Mode",
+                subtitle = "Switch Android system bar to Gesture Navigation",
                 granted = false,
                 actionLabel = "Open",
                 accent = VioletIndigo,
                 onClick = onOpenAndroidGestureSettings
             )
+            PermissionActionRow(
+                icon = Icons.Rounded.Brightness6,
+                title = "Modify System Settings (Brightness & Rotate)",
+                subtitle = "Allow Control Center to change device brightness & rotation",
+                granted = permissions.writeSettingsGranted,
+                accent = AmberGold,
+                onClick = onRequestWriteSettings
+            )
+
+            Text("Device Sensors & Media", style = MaterialTheme.typography.titleMedium, color = CyanGlow)
+
             PermissionActionRow(
                 icon = Icons.Rounded.NotificationsActive,
                 title = "Timer & Live Alerts",
@@ -200,12 +236,20 @@ fun PermissionsAndNavigationSheet(
                 onClick = onRequestActivityRecognition
             )
             PermissionActionRow(
-                icon = Icons.Rounded.Brightness6,
-                title = "System-Wide Brightness",
-                subtitle = "Control device brightness from Control Center",
-                granted = permissions.writeSettingsGranted,
-                accent = AmberGold,
-                onClick = onRequestWriteSettings
+                icon = Icons.Rounded.CameraAlt,
+                title = "iPhone Pro Camera",
+                subtitle = "Capture photos in Photo, Portrait & Pano modes",
+                granted = permissions.cameraGranted,
+                accent = CyanGlow,
+                onClick = onRequestCameraAndAudio
+            )
+            PermissionActionRow(
+                icon = Icons.Rounded.Mic,
+                title = "Video Audio Recording",
+                subtitle = "Record sound with video capture in Camera",
+                granted = permissions.recordAudioGranted,
+                accent = VioletIndigo,
+                onClick = onRequestCameraAndAudio
             )
 
             Spacer(Modifier.height(16.dp))
