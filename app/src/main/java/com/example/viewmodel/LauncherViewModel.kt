@@ -1,11 +1,17 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.app.WallpaperManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
 import android.view.KeyEvent
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.data.AppRepository
 import com.example.data.LauncherPersistedState
 import com.example.data.LauncherPreferencesRepository
@@ -28,6 +34,7 @@ import com.example.system.AeroNotificationListenerService
 import com.example.system.PermissionAndDeviceHelper
 import com.example.system.PermissionSummary
 import com.example.system.SystemMediaHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +45,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 
 @Immutable
@@ -437,18 +446,85 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.updateSettings { it.copy(wallpaperPreset = preset) } }
     }
 
-    fun setCustomWallpaperUri(uri: String) {
+    fun setCustomWallpaperUri(uriString: String) {
         viewModelScope.launch {
+            val durableUri = copyMediaToInternalFile(
+                sourceUri = Uri.parse(uriString),
+                prefix = "custom_wallpaper"
+            ) ?: uriString
             prefsRepo.updateSettings {
-                it.copy(wallpaperPreset = WallpaperPreset.CUSTOM_PHOTO, customWallpaperUri = uri)
+                it.copy(wallpaperPreset = WallpaperPreset.CUSTOM_PHOTO, customWallpaperUri = durableUri)
             }
+            showIslandBanner("Wallpaper Updated")
         }
-        showIslandBanner("Wallpaper Updated")
+    }
+
+    fun applyCurrentWallpaperToSystem() {
+        val current = uiState.value.settings
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ctx = getApplication<Application>()
+                    val wm = WallpaperManager.getInstance(ctx)
+                    val bitmap: Bitmap? = when (current.wallpaperPreset) {
+                        WallpaperPreset.CUSTOM_PHOTO -> {
+                            current.customWallpaperUri?.let { raw ->
+                                val parsed = Uri.parse(raw)
+                                if (parsed.scheme == "file") {
+                                    BitmapFactory.decodeFile(parsed.path)
+                                } else {
+                                    ctx.contentResolver.openInputStream(parsed)?.use {
+                                        BitmapFactory.decodeStream(it)
+                                    }
+                                }
+                            }
+                        }
+                        WallpaperPreset.AURORA -> BitmapFactory.decodeResource(ctx.resources, R.drawable.img_wallpaper_aurora)
+                        WallpaperPreset.SUNSET -> BitmapFactory.decodeResource(ctx.resources, R.drawable.img_wallpaper_sunset)
+                        WallpaperPreset.TITANIUM -> BitmapFactory.decodeResource(ctx.resources, R.drawable.img_wallpaper_titanium)
+                        WallpaperPreset.OLED_BLACK -> Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+                            eraseColor(android.graphics.Color.BLACK)
+                        }
+                    }
+                    if (bitmap != null) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            wm.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
+                        } else {
+                            wm.setBitmap(bitmap)
+                        }
+                        true
+                    } else false
+                }.getOrDefault(false)
+            }
+            showIslandBanner(if (ok) "Applied to Phone Wallpaper" else "Could not apply wallpaper")
+        }
     }
 
     fun setWidgetPhotoUri(uri: String) {
-        viewModelScope.launch { prefsRepo.updateSettings { it.copy(widgetPhotoUri = uri) } }
-        showIslandBanner("Memory Photo Updated")
+        viewModelScope.launch {
+            val durableUri = copyMediaToInternalFile(
+                sourceUri = Uri.parse(uri),
+                prefix = "widget_photo"
+            ) ?: uri
+            prefsRepo.updateSettings { it.copy(widgetPhotoUri = durableUri) }
+            showIslandBanner("Memory Photo Updated")
+        }
+    }
+
+    private suspend fun copyMediaToInternalFile(sourceUri: Uri, prefix: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val ctx = getApplication<Application>()
+            ctx.filesDir.listFiles { _, name -> name.startsWith("${prefix}_") }?.forEach {
+                runCatching { it.delete() }
+            }
+            val dest = File(ctx.filesDir, "${prefix}_${System.currentTimeMillis()}.jpg")
+            ctx.contentResolver.openInputStream(sourceUri)?.use { input ->
+                dest.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            if (dest.exists() && dest.length() > 0L) Uri.fromFile(dest).toString() else null
+        }.getOrNull()
     }
 
     fun toggleEcoBatteryMode() {
@@ -538,6 +614,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             prefsRepo.updateSettings { next ->
                 next.copy(iphoneNotificationBanners = !next.iphoneNotificationBanners)
+            }
+        }
+    }
+
+    fun toggleChargingCartoon() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { next ->
+                val enabled = !next.chargingCartoonEnabled
+                showIslandBanner(if (enabled) "Charging Runner On" else "Charging Runner Off")
+                next.copy(chargingCartoonEnabled = enabled)
+            }
+        }
+    }
+
+    fun toggleAutoStartOnBoot() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { next ->
+                val enabled = !next.autoStartOnBoot
+                showIslandBanner(if (enabled) "Auto-Start at Boot On" else "Boot Start Off")
+                next.copy(autoStartOnBoot = enabled)
             }
         }
     }

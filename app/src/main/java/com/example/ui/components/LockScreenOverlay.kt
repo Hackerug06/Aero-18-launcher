@@ -364,6 +364,13 @@ fun LockScreenOverlay(
                 )
             }
         }
+
+        ChargingCartoonRunnerOverlay(
+            isCharging = battery.isCharging,
+            enabled = settings.chargingCartoonEnabled && !settings.ultraPowerSaver,
+            batteryPercent = battery.levelPercent,
+            ecoBatteryMode = settings.ecoBatteryMode
+        )
     }
 }
 

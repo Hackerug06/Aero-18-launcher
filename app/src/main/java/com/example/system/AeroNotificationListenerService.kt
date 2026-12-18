@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -147,20 +148,63 @@ class AeroNotificationListenerService : NotificationListenerService() {
             )
         }
 
+        @Suppress("DEPRECATION")
         fun openNotification(context: Context, item: IphoneNotificationItem): Boolean {
-            val intentLaunched = runCatching {
-                item.contentIntent?.send()
-                item.contentIntent != null
-            }.getOrDefault(false)
-            if (intentLaunched) return true
-            return runCatching {
-                val launch = context.packageManager.getLaunchIntentForPackage(item.packageName)
-                if (launch != null) {
-                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(launch)
+            val appCtx = context.applicationContext ?: context
+            val pending = item.contentIntent
+            if (pending != null) {
+                val sent = runCatching {
+                    val fillIn = Intent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        val options = android.app.ActivityOptions.makeBasic()
+                            .setPendingIntentBackgroundActivityStartMode(
+                                android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                            )
+                        pending.send(appCtx, 0, fillIn, null, null, null, options.toBundle())
+                    } else {
+                        pending.send(appCtx, 0, fillIn)
+                    }
                     true
-                } else false
-            }.getOrDefault(false)
+                }.getOrDefault(false)
+                if (sent) {
+                    if (item.isClearable) {
+                        dismissNotification(item.key)
+                    }
+                    return true
+                }
+            }
+
+            // Fallback: open the sending app's launcher activity directly
+            val pm = appCtx.packageManager
+            val fallbackLaunch = pm.getLaunchIntentForPackage(item.packageName) ?: run {
+                val query = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                    setPackage(item.packageName)
+                }
+                val resolved = pm.queryIntentActivities(query, 0).firstOrNull()?.activityInfo
+                if (resolved != null) {
+                    Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                        setClassName(resolved.packageName, resolved.name)
+                    }
+                } else null
+            }
+
+            return if (fallbackLaunch != null) {
+                runCatching {
+                    fallbackLaunch.addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+                    )
+                    appCtx.startActivity(fallbackLaunch)
+                    if (item.isClearable) {
+                        dismissNotification(item.key)
+                    }
+                    true
+                }.getOrDefault(false)
+            } else {
+                false
+            }
         }
     }
 }

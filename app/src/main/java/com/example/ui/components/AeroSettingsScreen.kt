@@ -115,8 +115,11 @@ fun AeroSettingsScreen(
     onSelectTintColor: (Long) -> Unit,
     onSelectWallpaper: (WallpaperPreset) -> Unit,
     onPickCustomWallpaper: () -> Unit,
+    onApplySystemWallpaper: () -> Unit,
     onToggleEcoMode: () -> Unit,
     onToggleUltraPowerSaver: () -> Unit,
+    onToggleChargingCartoon: () -> Unit,
+    onToggleAutoStartOnBoot: () -> Unit,
     onToggleDynamicIslandAlwaysShow: () -> Unit,
     onToggleHaptics: () -> Unit
 ) {
@@ -285,6 +288,14 @@ fun AeroSettingsScreen(
                             checked = settings.fullscreenImmersive,
                             accent = CyanGlow,
                             onToggle = onToggleFullscreenImmersive
+                        )
+                        SettingsSwitchCard(
+                            icon = Icons.Rounded.Home,
+                            title = "Launch Instantly on Restart",
+                            subtitle = "Open Aero 18 automatically as soon as phone boots up",
+                            checked = settings.autoStartOnBoot,
+                            accent = EmeraldGreen,
+                            onToggle = onToggleAutoStartOnBoot
                         )
                         SettingsSwitchCard(
                             icon = Icons.Rounded.Gesture,
@@ -474,6 +485,13 @@ fun AeroSettingsScreen(
                                 Text("My Photo", color = Color.White, style = MaterialTheme.typography.labelMedium)
                             }
                         }
+                        OutlinedButton(
+                            onClick = onApplySystemWallpaper,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Set as Phone Home & Lock Wallpaper", color = CyanGlow)
+                        }
                     }
                 }
 
@@ -499,6 +517,14 @@ fun AeroSettingsScreen(
                             checked = settings.ultraPowerSaver,
                             accent = EmeraldGreen,
                             onToggle = onToggleUltraPowerSaver
+                        )
+                        SettingsSwitchCard(
+                            icon = Icons.Rounded.BatterySaver,
+                            title = "Charging Cartoon Runner",
+                            subtitle = "Animate an energetic cartoon mascot running when charging",
+                            checked = settings.chargingCartoonEnabled,
+                            accent = CyanGlow,
+                            onToggle = onToggleChargingCartoon
                         )
                         SettingsSwitchCard(
                             icon = Icons.Rounded.Settings,

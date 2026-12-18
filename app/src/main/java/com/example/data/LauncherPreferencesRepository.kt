@@ -61,6 +61,8 @@ class LauncherPreferencesRepository(private val context: Context) {
         val CONTROL_LOCK_SCREEN = booleanPreferencesKey("control_lock_screen")
         val SYSTEM_NAV_TAKEOVER = booleanPreferencesKey("system_nav_takeover")
         val IPHONE_NOTIF_BANNERS = booleanPreferencesKey("iphone_notif_banners")
+        val CHARGING_CARTOON = booleanPreferencesKey("charging_cartoon")
+        val AUTO_START_ON_BOOT = booleanPreferencesKey("auto_start_on_boot")
         val FOCUS_MODE = stringPreferencesKey("focus_mode")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_TEMP_C = intPreferencesKey("weather_temp_c")
@@ -100,6 +102,8 @@ class LauncherPreferencesRepository(private val context: Context) {
             controlLockScreen = prefs[Keys.CONTROL_LOCK_SCREEN] ?: true,
             systemNavTakeover = prefs[Keys.SYSTEM_NAV_TAKEOVER] ?: true,
             iphoneNotificationBanners = prefs[Keys.IPHONE_NOTIF_BANNERS] ?: true,
+            chargingCartoonEnabled = prefs[Keys.CHARGING_CARTOON] ?: true,
+            autoStartOnBoot = prefs[Keys.AUTO_START_ON_BOOT] ?: true,
             focusModeName = prefs[Keys.FOCUS_MODE] ?: "Off",
             weatherCity = prefs[Keys.WEATHER_CITY] ?: "",
             weatherTempC = if (hasWeatherTemp) prefs[Keys.WEATHER_TEMP_C] else null,
@@ -161,6 +165,8 @@ class LauncherPreferencesRepository(private val context: Context) {
                 controlLockScreen = prefs[Keys.CONTROL_LOCK_SCREEN] ?: true,
                 systemNavTakeover = prefs[Keys.SYSTEM_NAV_TAKEOVER] ?: true,
                 iphoneNotificationBanners = prefs[Keys.IPHONE_NOTIF_BANNERS] ?: true,
+                chargingCartoonEnabled = prefs[Keys.CHARGING_CARTOON] ?: true,
+                autoStartOnBoot = prefs[Keys.AUTO_START_ON_BOOT] ?: true,
                 focusModeName = prefs[Keys.FOCUS_MODE] ?: "Off",
                 weatherCity = prefs[Keys.WEATHER_CITY] ?: "",
                 weatherTempC = if (hasWeatherTemp) prefs[Keys.WEATHER_TEMP_C] else null,
@@ -188,6 +194,8 @@ class LauncherPreferencesRepository(private val context: Context) {
             prefs[Keys.CONTROL_LOCK_SCREEN] = next.controlLockScreen
             prefs[Keys.SYSTEM_NAV_TAKEOVER] = next.systemNavTakeover
             prefs[Keys.IPHONE_NOTIF_BANNERS] = next.iphoneNotificationBanners
+            prefs[Keys.CHARGING_CARTOON] = next.chargingCartoonEnabled
+            prefs[Keys.AUTO_START_ON_BOOT] = next.autoStartOnBoot
             prefs[Keys.FOCUS_MODE] = next.focusModeName
             prefs[Keys.WEATHER_CITY] = next.weatherCity
             if (next.weatherTempC != null) {

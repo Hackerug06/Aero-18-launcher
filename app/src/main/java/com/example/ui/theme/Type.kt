@@ -70,8 +70,8 @@ fun fontFamilyPairFor(style: LauncherFontStyle): Pair<FontFamily, FontFamily> = 
     LauncherFontStyle.OUTFIT_ROUNDED -> OutfitFontFamily to OutfitFontFamily
     LauncherFontStyle.POPPINS_SOFT -> PoppinsFontFamily to PoppinsFontFamily
     LauncherFontStyle.SPACE_TECH -> SpaceGroteskFontFamily to SpaceGroteskFontFamily
-    LauncherFontStyle.PLAYFAIR_EDITORIAL -> PlayfairFontFamily to BodyFontFamily
-    LauncherFontStyle.POSTCARD -> PostcardFontFamily to BodyFontFamily
+    LauncherFontStyle.PLAYFAIR_EDITORIAL -> PlayfairFontFamily to PlayfairFontFamily
+    LauncherFontStyle.POSTCARD -> PostcardFontFamily to PostcardFontFamily
     LauncherFontStyle.JETBRAINS_MONO -> JetBrainsMonoFontFamily to JetBrainsMonoFontFamily
 }
 
@@ -92,12 +92,30 @@ fun typographyForFont(style: LauncherFontStyle): Typography {
             lineHeight = 46.sp,
             letterSpacing = (-0.5).sp
         ),
+        displaySmall = TextStyle(
+            fontFamily = displayFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 32.sp,
+            lineHeight = 38.sp
+        ),
+        headlineLarge = TextStyle(
+            fontFamily = displayFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 28.sp,
+            lineHeight = 34.sp
+        ),
         headlineMedium = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 24.sp,
             lineHeight = 30.sp,
             letterSpacing = (-0.25).sp
+        ),
+        headlineSmall = TextStyle(
+            fontFamily = displayFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 21.sp,
+            lineHeight = 27.sp
         ),
         titleLarge = TextStyle(
             fontFamily = displayFamily,
@@ -111,6 +129,12 @@ fun typographyForFont(style: LauncherFontStyle): Typography {
             fontSize = 16.sp,
             lineHeight = 22.sp
         ),
+        titleSmall = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp,
+            lineHeight = 20.sp
+        ),
         bodyLarge = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
@@ -121,6 +145,18 @@ fun typographyForFont(style: LauncherFontStyle): Typography {
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 13.sp,
+            lineHeight = 18.sp
+        ),
+        bodySmall = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 12.sp,
+            lineHeight = 16.sp
+        ),
+        labelLarge = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
             lineHeight = 18.sp
         ),
         labelMedium = TextStyle(

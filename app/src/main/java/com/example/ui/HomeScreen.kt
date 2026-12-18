@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +62,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -119,6 +122,7 @@ import com.example.ui.components.AppIconItem
 import com.example.ui.components.AppIconPickerDialog
 import com.example.ui.components.AppLibraryPage
 import com.example.ui.components.AppSwitcherOverlay
+import com.example.ui.components.ChargingCartoonRunnerOverlay
 import com.example.ui.components.ControlCenterSheet
 import com.example.ui.components.CustomizeLauncherSheet
 import com.example.ui.components.DynamicIslandBar
@@ -148,6 +152,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Aero18HomeScreen(viewModel: LauncherViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -478,9 +483,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                     .fillMaxSize()
                     .then(
                         if (systemStatusVisible) Modifier.windowInsetsPadding(WindowInsets.statusBars)
-                        else Modifier
-                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                            .padding(top = 6.dp)
+                        else Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     )
                     .then(if (systemNavVisible) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -547,34 +550,42 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                 } else {
                     // Edit Mode Toolbar
                     AnimatedVisibility(visible = uiState.isEditMode) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .widthIn(max = maxContentWidth)
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                EditPillButton(
-                                    icon = Icons.Rounded.Add,
-                                    label = "Widget",
-                                    onClick = { showWidgetGallery = true },
-                                    testTag = "edit_add_widget_btn"
-                                )
-                                EditPillButton(
-                                    icon = Icons.Rounded.Tune,
-                                    label = "Style",
-                                    onClick = { showCustomizeSheet = true },
-                                    testTag = "edit_customize_btn"
-                                )
-                                EditPillButton(
-                                    icon = Icons.Rounded.Settings,
-                                    label = "Settings",
-                                    onClick = { showAeroSettings = true },
-                                    testTag = "edit_aero_settings_btn"
-                                )
-                            }
+                            EditPillButton(
+                                icon = Icons.Rounded.Add,
+                                label = "Widget",
+                                onClick = { showWidgetGallery = true },
+                                testTag = "edit_add_widget_btn"
+                            )
+                            EditPillButton(
+                                icon = Icons.Rounded.PhotoLibrary,
+                                label = "Wallpaper",
+                                onClick = {
+                                    wallpaperPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                testTag = "edit_wallpaper_btn"
+                            )
+                            EditPillButton(
+                                icon = Icons.Rounded.Tune,
+                                label = "Style",
+                                onClick = { showCustomizeSheet = true },
+                                testTag = "edit_customize_btn"
+                            )
+                            EditPillButton(
+                                icon = Icons.Rounded.Settings,
+                                label = "Settings",
+                                onClick = { showAeroSettings = true },
+                                testTag = "edit_aero_settings_btn"
+                            )
                             EditPillButton(
                                 icon = Icons.Rounded.Check,
                                 label = "Done",
@@ -821,14 +832,17 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                         if (systemStatusVisible) Modifier.windowInsetsPadding(WindowInsets.statusBars)
                         else Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     )
-                    .padding(top = 58.dp, start = 14.dp, end = 14.dp)
+                    .padding(top = 48.dp, start = 14.dp, end = 14.dp)
             ) {
                 latestBanner?.let { banner ->
                     IphoneNotificationCard(
                         item = banner,
                         onOpen = {
                             AeroNotificationStore.clearBanner()
-                            AeroNotificationListenerService.openNotification(context, banner)
+                            val opened = AeroNotificationListenerService.openNotification(context, banner)
+                            if (!opened) {
+                                viewModel.showIslandBanner("Cannot open ${banner.appName}")
+                            }
                         },
                         onDismiss = {
                             AeroNotificationStore.clearBanner()
@@ -837,6 +851,19 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                     )
                 }
             }
+
+            // Running Cartoon Charging Animation across screen edges while plugged in
+            ChargingCartoonRunnerOverlay(
+                isCharging = battery.isCharging,
+                enabled = uiState.settings.chargingCartoonEnabled &&
+                    !uiState.settings.ultraPowerSaver &&
+                    !showAeroSettings &&
+                    !showLockScreen &&
+                    !showCamera &&
+                    editorState == null,
+                batteryPercent = battery.levelPercent,
+                ecoBatteryMode = uiState.settings.ecoBatteryMode
+            )
         }
 
         // Control Center Overlay (with iPhone left-edge swipe back!)
@@ -977,8 +1004,11 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
+                    onApplySystemWallpaper = viewModel::applyCurrentWallpaperToSystem,
                     onToggleEcoMode = viewModel::toggleEcoBatteryMode,
                     onToggleUltraPowerSaver = viewModel::toggleUltraPowerSaver,
+                    onToggleChargingCartoon = viewModel::toggleChargingCartoon,
+                    onToggleAutoStartOnBoot = viewModel::toggleAutoStartOnBoot,
                     onToggleDynamicIslandAlwaysShow = viewModel::toggleDynamicIslandAlwaysShow,
                     onToggleHaptics = viewModel::toggleHaptics
                 )
@@ -1041,7 +1071,10 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                 onOpenCamera = openCameraAction,
                 onOpenNotification = { item ->
                     showLockScreen = false
-                    AeroNotificationListenerService.openNotification(context, item)
+                    val opened = AeroNotificationListenerService.openNotification(context, item)
+                    if (!opened) {
+                        viewModel.showIslandBanner("Cannot open ${item.appName}")
+                    }
                 },
                 onDismissNotification = { key ->
                     AeroNotificationListenerService.dismissNotification(key)
@@ -1119,6 +1152,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
             },
+            onApplySystemWallpaper = viewModel::applyCurrentWallpaperToSystem,
             onToggleEcoMode = viewModel::toggleEcoBatteryMode,
             onToggleUltraPowerSaver = viewModel::toggleUltraPowerSaver,
             onToggleDynamicIslandAlwaysShow = viewModel::toggleDynamicIslandAlwaysShow,
@@ -1339,13 +1373,13 @@ private fun TopIslandHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 2.dp)
     ) {
         if (!uiState.dynamicIsland.expanded) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
+                    .height(40.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1436,7 +1470,7 @@ private fun TopIslandHeader(
             onToggleUltraPowerSaver = onToggleUltraPowerSaver,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 4.dp)
+                .padding(top = 2.dp)
         )
     }
 }

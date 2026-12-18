@@ -78,7 +78,7 @@ class LockScreenActivity : ComponentActivity() {
                     },
                     onOpenNotification = { item ->
                         unlockAndFinish {
-                            AeroNotificationListenerService.openNotification(this@LockScreenActivity, item)
+                            AeroNotificationListenerService.openNotification(applicationContext, item)
                         }
                     },
                     onDismissNotification = { key ->

@@ -90,6 +90,7 @@ fun CustomizeLauncherSheet(
     onSelectTintColor: (Long) -> Unit,
     onSelectWallpaper: (WallpaperPreset) -> Unit,
     onPickCustomWallpaper: () -> Unit,
+    onApplySystemWallpaper: () -> Unit,
     onToggleEcoMode: () -> Unit,
     onToggleUltraPowerSaver: () -> Unit,
     onToggleDynamicIslandAlwaysShow: () -> Unit,
@@ -256,6 +257,14 @@ fun CustomizeLauncherSheet(
                     Spacer(Modifier.width(6.dp))
                     Text("Pick Photo", color = Color.White, style = MaterialTheme.typography.labelMedium)
                 }
+            }
+
+            OutlinedButton(
+                onClick = onApplySystemWallpaper,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Set as Phone System & Lock Wallpaper", color = CyanGlow)
             }
 
             // Battery & Island Preferences

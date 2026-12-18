@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.NavigationMode
 import com.example.system.AeroNavigationService
+import com.example.system.BootLaunchReceiver
 import com.example.system.PermissionAndDeviceHelper
 import com.example.ui.Aero18HomeScreen
 import com.example.ui.theme.Aero18Theme
@@ -51,12 +52,15 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(
                 shouldHide,
                 uiState.settings.controlLockScreen,
-                uiState.settings.systemNavTakeover
+                uiState.settings.systemNavTakeover,
+                uiState.settings.autoStartOnBoot
             ) {
                 PermissionAndDeviceHelper.applyIphoneSystemNavigationBars(this@MainActivity, shouldHide)
+                BootLaunchReceiver.setAutoStartEnabled(context, uiState.settings.autoStartOnBoot)
                 AeroNavigationService.updateRuntimeFlags(
                     controlLockScreen = uiState.settings.controlLockScreen,
-                    systemNavTakeover = uiState.settings.systemNavTakeover
+                    systemNavTakeover = uiState.settings.systemNavTakeover,
+                    autoStartOnBoot = uiState.settings.autoStartOnBoot
                 )
             }
 

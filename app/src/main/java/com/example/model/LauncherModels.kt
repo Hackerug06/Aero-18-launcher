@@ -146,6 +146,8 @@ data class LauncherSettings(
     val controlLockScreen: Boolean = true,
     val systemNavTakeover: Boolean = true,
     val iphoneNotificationBanners: Boolean = true,
+    val chargingCartoonEnabled: Boolean = true,
+    val autoStartOnBoot: Boolean = true,
     val focusModeName: String = "Off",
     val weatherCity: String = "",
     val weatherTempC: Int? = null,

@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -18,6 +19,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
+import com.example.MainActivity
 import com.example.ui.LockScreenActivity
 import java.lang.ref.WeakReference
 import kotlin.math.abs
@@ -56,6 +58,26 @@ class AeroNavigationService : AccessibilityService() {
             registerReceiver(receiver, filter)
         }
         syncSystemGestureOverlay()
+
+        // If the device just booted and auto-start is enabled, bring Aero 18 up right away
+        if (autoStartOnBootEnabled &&
+            BootLaunchReceiver.isAutoStartEnabled(this) &&
+            !hasLaunchedForCurrentBoot &&
+            SystemClock.elapsedRealtime() < 180_000L
+        ) {
+            hasLaunchedForCurrentBoot = true
+            runCatching {
+                startActivity(
+                    Intent(this, MainActivity::class.java).apply {
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                    }
+                )
+            }
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -171,14 +193,22 @@ class AeroNavigationService : AccessibilityService() {
         @Volatile
         private var systemNavTakeoverEnabled: Boolean = true
 
+        @Volatile
+        private var autoStartOnBootEnabled: Boolean = true
+
+        @Volatile
+        private var hasLaunchedForCurrentBoot: Boolean = false
+
         fun updateRuntimeFlags(
             launcherForeground: Boolean = isLauncherInForeground,
             controlLockScreen: Boolean = controlLockScreenEnabled,
-            systemNavTakeover: Boolean = systemNavTakeoverEnabled
+            systemNavTakeover: Boolean = systemNavTakeoverEnabled,
+            autoStartOnBoot: Boolean = autoStartOnBootEnabled
         ) {
             isLauncherInForeground = launcherForeground
             controlLockScreenEnabled = controlLockScreen
             systemNavTakeoverEnabled = systemNavTakeover
+            autoStartOnBootEnabled = autoStartOnBoot
             instanceRef?.get()?.syncSystemGestureOverlay()
         }
 
