@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -115,6 +117,7 @@ fun ControlCenterSheet(
     onMediaPrevious: () -> Unit,
     onOpenTimerIsland: () -> Unit,
     onOpenLockScreen: () -> Unit,
+    onOpenAeroSettings: () -> Unit,
     onOpenCustomize: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenSystemAction: (String) -> Unit,
@@ -135,12 +138,19 @@ fun ControlCenterSheet(
         mutableStateOf(PermissionAndDeviceHelper.isAutoRotateEnabled(context))
     }
 
+    val density = LocalDensity.current
+    val hasStatusInset = WindowInsets.statusBars.getTop(density) > 0
+    val hasNavInset = WindowInsets.navigationBars.getBottom(density) > 0
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xEB05070C))
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars)
+            .then(
+                if (hasStatusInset) Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                else Modifier.windowInsetsPadding(WindowInsets.displayCutout)
+            )
+            .then(if (hasNavInset) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier)
             .testTag("control_center_overlay"),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -251,10 +261,13 @@ fun ControlCenterSheet(
                         )
                         ControlCircleTile(
                             icon = Icons.Rounded.Settings,
-                            label = "Settings",
+                            label = "Aero",
                             active = false,
-                            accent = Color.White,
-                            onClick = { onOpenSystemAction(Settings.ACTION_SETTINGS) },
+                            accent = CyanGlow,
+                            onClick = {
+                                onDismiss()
+                                onOpenAeroSettings()
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }

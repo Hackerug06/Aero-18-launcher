@@ -75,6 +75,7 @@ fun PermissionsAndNavigationSheet(
     onRequestActivityRecognition: () -> Unit,
     onRequestCameraAndAudio: () -> Unit,
     onRequestWriteSettings: () -> Unit,
+    onRequestNotificationListener: () -> Unit,
     onOpenAndroidGestureSettings: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -199,6 +200,14 @@ fun PermissionsAndNavigationSheet(
                 granted = permissions.writeSettingsGranted,
                 accent = AmberGold,
                 onClick = onRequestWriteSettings
+            )
+            PermissionActionRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = "iPhone Lock Screen & Banner Notifications",
+                subtitle = "Show real phone notifications on Lock Screen & top banners",
+                granted = permissions.notificationListenerGranted,
+                accent = CyanGlow,
+                onClick = onRequestNotificationListener
             )
 
             Text("Device Sensors & Media", style = MaterialTheme.typography.titleMedium, color = CyanGlow)

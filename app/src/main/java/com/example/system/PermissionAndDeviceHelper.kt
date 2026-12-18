@@ -40,6 +40,7 @@ import java.util.Locale
 data class PermissionSummary(
     val isDefaultHome: Boolean,
     val accessibilityNavEnabled: Boolean,
+    val notificationListenerGranted: Boolean = false,
     val notificationsGranted: Boolean,
     val bluetoothConnectGranted: Boolean,
     val coarseLocationGranted: Boolean,
@@ -159,13 +160,23 @@ object PermissionAndDeviceHelper {
 
     fun applyIphoneSystemNavigationBars(activity: Activity?, useIphoneGestures: Boolean) {
         val window = activity?.window ?: return
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val lp = window.attributes
+            lp.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            window.attributes = lp
+        }
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (useIphoneGestures) {
-            controller.hide(WindowInsetsCompat.Type.navigationBars())
+            controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
-            controller.show(WindowInsetsCompat.Type.navigationBars())
+            controller.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 

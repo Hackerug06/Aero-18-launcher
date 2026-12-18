@@ -24,6 +24,7 @@ import com.example.model.WidgetItem
 import com.example.model.WidgetSize
 import com.example.model.WidgetType
 import com.example.system.AeroNavigationService
+import com.example.system.AeroNotificationListenerService
 import com.example.system.PermissionAndDeviceHelper
 import com.example.system.PermissionSummary
 import com.example.system.SystemMediaHelper
@@ -122,19 +123,31 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val categorized = apps.groupBy { it.category }
             .toSortedMap(compareBy { it.ordinal })
 
+        // Enforce strict uniqueness across Dock -> Home Pages -> Folders so no app appears twice
+        val seenPackages = mutableSetOf<String>()
+        val cleanDock = persisted.dockPackages
+            .filter { appMap.containsKey(it) && seenPackages.add(it) }
+        val cleanPages = persisted.homeAppPages.ifEmpty { listOf(emptyList()) }
+            .map { page ->
+                page.filter { appMap.containsKey(it) && seenPackages.add(it) }
+            }
+        val cleanFolders = persisted.folders.mapNotNull { folder ->
+            val uniqueApps = folder.appPackages.filter { appMap.containsKey(it) && seenPackages.add(it) }
+            if (uniqueApps.isEmpty()) null else folder.copy(appPackages = uniqueApps)
+        }
+
         LauncherUiState(
             isLoading = loading,
             installedApps = apps,
             categorizedApps = categorized,
             appMap = appMap,
             settings = persisted.settings,
-            dockPackages = persisted.dockPackages.filter { appMap.containsKey(it) },
-            homeAppPages = persisted.homeAppPages.ifEmpty { listOf(emptyList()) }
-                .map { page -> page.filter { appMap.containsKey(it) } },
+            dockPackages = cleanDock,
+            homeAppPages = cleanPages,
             widgets = persisted.widgets,
-            folders = persisted.folders,
+            folders = cleanFolders,
             notes = persisted.notes,
-            recentApps = persisted.recentPackages.mapNotNull { appMap[it] },
+            recentApps = persisted.recentPackages.distinct().mapNotNull { appMap[it] },
             customAppIcons = persisted.customAppIcons,
             isEditMode = editMode,
             searchQuery = query,
@@ -176,6 +189,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         return PermissionSummary(
             isDefaultHome = appRepository.isDefaultLauncher(),
             accessibilityNavEnabled = AeroNavigationService.isEnabledInSettings(ctx),
+            notificationListenerGranted = AeroNotificationListenerService.isEnabled(ctx),
             notificationsGranted = PermissionAndDeviceHelper.hasNotificationsPermission(ctx),
             bluetoothConnectGranted = PermissionAndDeviceHelper.hasBluetoothConnectPermission(ctx),
             coarseLocationGranted = PermissionAndDeviceHelper.hasCoarseLocationPermission(ctx),
@@ -490,6 +504,48 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         showIslandBanner(mode.label)
     }
 
+    fun toggleFullscreenImmersive() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { next ->
+                val enabled = !next.fullscreenImmersive
+                showIslandBanner(if (enabled) "Fullscreen Mode On" else "System Bars Shown")
+                next.copy(fullscreenImmersive = enabled)
+            }
+        }
+    }
+
+    fun toggleControlLockScreen() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { next ->
+                val enabled = !next.controlLockScreen
+                showIslandBanner(if (enabled) "iPhone Lock Screen Active" else "System Lock Screen Only")
+                next.copy(controlLockScreen = enabled)
+            }
+        }
+    }
+
+    fun toggleSystemNavTakeover() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { next ->
+                val enabled = !next.systemNavTakeover
+                showIslandBanner(if (enabled) "Phone Nav Takeover On" else "Launcher Nav Only")
+                next.copy(systemNavTakeover = enabled)
+            }
+        }
+    }
+
+    fun toggleIphoneNotificationBanners() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { next ->
+                next.copy(iphoneNotificationBanners = !next.iphoneNotificationBanners)
+            }
+        }
+    }
+
+    fun launchRealPhoneLockScreen() {
+        AeroNavigationService.launchIphoneLockScreen(getApplication())
+    }
+
     fun toggleUseIphoneIcons() {
         viewModelScope.launch {
             prefsRepo.updateSettings { it.copy(useIphoneIcons = !it.useIphoneIcons) }
@@ -624,15 +680,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun addAppToPage(packageName: String, pageIndex: Int) {
-        val pages = uiState.value.homeAppPages.toMutableList()
+        val pages = uiState.value.homeAppPages.map { it.filterNot { pkg -> pkg == packageName } }.toMutableList()
         while (pages.size <= pageIndex) pages.add(emptyList())
         val target = pages[pageIndex].toMutableList()
-        if (!target.contains(packageName)) {
-            target.add(packageName)
-            pages[pageIndex] = target
-            viewModelScope.launch { prefsRepo.savePages(pages) }
-            showIslandBanner("Added to Home")
+        target.add(packageName)
+        pages[pageIndex] = target
+        val updatedDock = uiState.value.dockPackages.filterNot { it == packageName }
+        viewModelScope.launch {
+            if (updatedDock.size != uiState.value.dockPackages.size && updatedDock.isNotEmpty()) {
+                prefsRepo.saveDock(updatedDock)
+            }
+            prefsRepo.savePages(pages)
         }
+        showIslandBanner("Added to Home")
     }
 
     fun removeAppFromPage(packageName: String, pageIndex: Int) {
@@ -645,17 +705,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun toggleDockPin(packageName: String) {
         val dock = uiState.value.dockPackages.toMutableList()
+        val pages = uiState.value.homeAppPages.map { it.toMutableList() }
         if (dock.contains(packageName)) {
             if (dock.size > 1) {
                 dock.remove(packageName)
+                if (pages.isNotEmpty() && !pages[0].contains(packageName)) {
+                    pages[0].add(packageName)
+                }
             }
         } else {
             if (dock.size >= 5) {
-                dock.removeAt(0)
+                val evicted = dock.removeAt(0)
+                if (pages.isNotEmpty() && !pages[0].contains(evicted)) {
+                    pages[0].add(evicted)
+                }
             }
             dock.add(packageName)
+            pages.forEach { it.remove(packageName) }
         }
-        viewModelScope.launch { prefsRepo.saveDock(dock) }
+        viewModelScope.launch {
+            prefsRepo.saveDock(dock)
+            prefsRepo.savePages(pages)
+        }
     }
 
     fun createOrAddFolder(folderName: String, pageIndex: Int, packageName: String) {

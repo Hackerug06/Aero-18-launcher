@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +66,7 @@ fun TodayViewPage(
     isEditMode: Boolean,
     onOpenSearch: () -> Unit,
     onOpenAddWidget: () -> Unit,
+    onOpenAeroSettings: () -> Unit,
     onOpenCustomize: () -> Unit,
     onToggleEcoMode: () -> Unit,
     onToggleUltraPowerSaver: () -> Unit,
@@ -126,17 +128,40 @@ fun TodayViewPage(
         }
 
         item {
-            Column(modifier = Modifier.padding(horizontal = 4.dp)) {
-                Text(
-                    text = dateHeader.uppercase(),
-                    color = CyanGlow,
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Text(
-                    text = "Today",
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = dateHeader.uppercase(),
+                        color = CyanGlow,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Text(
+                        text = "Today",
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(FrostedGlassDark)
+                        .border(1.dp, GlassBorderDark, RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenAeroSettings)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag("today_aero_settings_btn"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Settings, contentDescription = "Aero Settings", tint = CyanGlow, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Settings", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
 
@@ -280,6 +305,22 @@ fun TodayViewPage(
                     Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Add Widget", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(FrostedGlassDark)
+                        .border(1.dp, GlassBorderDark, RoundedCornerShape(20.dp))
+                        .clickable(onClick = onOpenAeroSettings)
+                        .padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Settings, contentDescription = null, tint = CyanGlow, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Aero Settings", color = Color.White, style = MaterialTheme.typography.labelMedium)
                 }
                 Row(
                     modifier = Modifier

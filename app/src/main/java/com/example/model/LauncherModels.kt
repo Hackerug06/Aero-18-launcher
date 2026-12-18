@@ -124,6 +124,7 @@ enum class LauncherFontStyle(val label: String, val tagline: String) {
     POPPINS_SOFT("Poppins", "Soft Rounded"),
     SPACE_TECH("Space Grotesk", "Titanium Tech"),
     PLAYFAIR_EDITORIAL("Playfair", "Editorial Serif"),
+    POSTCARD("Postcard", "Handwritten Stamp"),
     JETBRAINS_MONO("JetBrains Mono", "Precision Mono")
 }
 
@@ -141,6 +142,10 @@ data class LauncherSettings(
     val dynamicIslandAlwaysShow: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val navigationMode: NavigationMode = NavigationMode.IPHONE_GESTURES,
+    val fullscreenImmersive: Boolean = true,
+    val controlLockScreen: Boolean = true,
+    val systemNavTakeover: Boolean = true,
+    val iphoneNotificationBanners: Boolean = true,
     val focusModeName: String = "Off",
     val weatherCity: String = "",
     val weatherTempC: Int? = null,

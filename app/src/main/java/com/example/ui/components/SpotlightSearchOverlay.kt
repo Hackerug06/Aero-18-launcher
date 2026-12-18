@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,9 +78,14 @@ fun SpotlightSearchOverlay(
     onOpenCamera: () -> Unit,
     onOpenMediaEditor: () -> Unit,
     onOpenCustomize: () -> Unit,
+    onOpenAeroSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
     BackHandler(onBack = onDismiss)
+
+    val density = LocalDensity.current
+    val hasStatusInset = WindowInsets.statusBars.getTop(density) > 0
+    val hasNavInset = WindowInsets.navigationBars.getBottom(density) > 0
 
     val matchedApps = remember(query, allApps) {
         if (query.isBlank()) allApps.take(12)
@@ -91,8 +99,11 @@ fun SpotlightSearchOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xEB07090F))
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars)
+            .then(
+                if (hasStatusInset) Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                else Modifier.windowInsetsPadding(WindowInsets.displayCutout)
+            )
+            .then(if (hasNavInset) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier)
             .imePadding()
             .testTag("spotlight_overlay")
     ) {
@@ -223,12 +234,12 @@ fun SpotlightSearchOverlay(
                             modifier = Modifier.weight(1f)
                         )
                         SpotlightQuickChip(
-                            icon = Icons.Rounded.Tune,
-                            label = "Style",
+                            icon = Icons.Rounded.Settings,
+                            label = "Aero",
                             accent = SapphireBlue,
                             onClick = {
                                 onDismiss()
-                                onOpenCustomize()
+                                onOpenAeroSettings()
                             },
                             modifier = Modifier.weight(1f)
                         )

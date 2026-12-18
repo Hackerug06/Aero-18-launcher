@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,12 +77,19 @@ fun AppSwitcherOverlay(
 ) {
     BackHandler(onBack = onDismiss)
 
+    val density = LocalDensity.current
+    val hasStatusInset = WindowInsets.statusBars.getTop(density) > 0
+    val hasNavInset = WindowInsets.navigationBars.getBottom(density) > 0
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xE805070D))
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars)
+            .then(
+                if (hasStatusInset) Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                else Modifier.windowInsetsPadding(WindowInsets.displayCutout)
+            )
+            .then(if (hasNavInset) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier)
             .testTag("app_switcher_overlay"),
         contentAlignment = Alignment.Center
     ) {

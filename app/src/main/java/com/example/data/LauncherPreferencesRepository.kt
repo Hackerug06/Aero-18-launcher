@@ -57,6 +57,10 @@ class LauncherPreferencesRepository(private val context: Context) {
         val ISLAND_ALWAYS_SHOW = booleanPreferencesKey("island_always_show")
         val HAPTICS = booleanPreferencesKey("haptics")
         val NAVIGATION_MODE = stringPreferencesKey("navigation_mode")
+        val FULLSCREEN_IMMERSIVE = booleanPreferencesKey("fullscreen_immersive")
+        val CONTROL_LOCK_SCREEN = booleanPreferencesKey("control_lock_screen")
+        val SYSTEM_NAV_TAKEOVER = booleanPreferencesKey("system_nav_takeover")
+        val IPHONE_NOTIF_BANNERS = booleanPreferencesKey("iphone_notif_banners")
         val FOCUS_MODE = stringPreferencesKey("focus_mode")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_TEMP_C = intPreferencesKey("weather_temp_c")
@@ -92,6 +96,10 @@ class LauncherPreferencesRepository(private val context: Context) {
             dynamicIslandAlwaysShow = prefs[Keys.ISLAND_ALWAYS_SHOW] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
             navigationMode = enumValueOrDefault(prefs[Keys.NAVIGATION_MODE], NavigationMode.IPHONE_GESTURES),
+            fullscreenImmersive = prefs[Keys.FULLSCREEN_IMMERSIVE] ?: true,
+            controlLockScreen = prefs[Keys.CONTROL_LOCK_SCREEN] ?: true,
+            systemNavTakeover = prefs[Keys.SYSTEM_NAV_TAKEOVER] ?: true,
+            iphoneNotificationBanners = prefs[Keys.IPHONE_NOTIF_BANNERS] ?: true,
             focusModeName = prefs[Keys.FOCUS_MODE] ?: "Off",
             weatherCity = prefs[Keys.WEATHER_CITY] ?: "",
             weatherTempC = if (hasWeatherTemp) prefs[Keys.WEATHER_TEMP_C] else null,
@@ -149,6 +157,10 @@ class LauncherPreferencesRepository(private val context: Context) {
                 dynamicIslandAlwaysShow = prefs[Keys.ISLAND_ALWAYS_SHOW] ?: true,
                 hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
                 navigationMode = enumValueOrDefault(prefs[Keys.NAVIGATION_MODE], NavigationMode.IPHONE_GESTURES),
+                fullscreenImmersive = prefs[Keys.FULLSCREEN_IMMERSIVE] ?: true,
+                controlLockScreen = prefs[Keys.CONTROL_LOCK_SCREEN] ?: true,
+                systemNavTakeover = prefs[Keys.SYSTEM_NAV_TAKEOVER] ?: true,
+                iphoneNotificationBanners = prefs[Keys.IPHONE_NOTIF_BANNERS] ?: true,
                 focusModeName = prefs[Keys.FOCUS_MODE] ?: "Off",
                 weatherCity = prefs[Keys.WEATHER_CITY] ?: "",
                 weatherTempC = if (hasWeatherTemp) prefs[Keys.WEATHER_TEMP_C] else null,
@@ -172,6 +184,10 @@ class LauncherPreferencesRepository(private val context: Context) {
             prefs[Keys.ISLAND_ALWAYS_SHOW] = next.dynamicIslandAlwaysShow
             prefs[Keys.HAPTICS] = next.hapticsEnabled
             prefs[Keys.NAVIGATION_MODE] = next.navigationMode.name
+            prefs[Keys.FULLSCREEN_IMMERSIVE] = next.fullscreenImmersive
+            prefs[Keys.CONTROL_LOCK_SCREEN] = next.controlLockScreen
+            prefs[Keys.SYSTEM_NAV_TAKEOVER] = next.systemNavTakeover
+            prefs[Keys.IPHONE_NOTIF_BANNERS] = next.iphoneNotificationBanners
             prefs[Keys.FOCUS_MODE] = next.focusModeName
             prefs[Keys.WEATHER_CITY] = next.weatherCity
             if (next.weatherTempC != null) {

@@ -29,10 +29,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -56,10 +59,10 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
-import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wifi
@@ -83,6 +86,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +104,8 @@ import com.example.model.LauncherSettings
 import com.example.model.NavigationMode
 import com.example.model.WallpaperPreset
 import com.example.system.AeroNavigationService
+import com.example.system.AeroNotificationListenerService
+import com.example.system.AeroNotificationStore
 import com.example.system.PermissionAndDeviceHelper
 import com.example.system.rememberBatteryTelemetry
 import com.example.system.rememberConnectivitySnapshot
@@ -108,6 +114,7 @@ import com.example.system.rememberSystemClockMillis
 import com.example.system.rememberTorchState
 import com.example.ui.camera.IphoneCameraScreen
 import com.example.ui.components.AddNoteDialog
+import com.example.ui.components.AeroSettingsScreen
 import com.example.ui.components.AppIconItem
 import com.example.ui.components.AppIconPickerDialog
 import com.example.ui.components.AppLibraryPage
@@ -118,6 +125,7 @@ import com.example.ui.components.DynamicIslandBar
 import com.example.ui.components.FolderDetailDialog
 import com.example.ui.components.FolderIconItem
 import com.example.ui.components.IphoneHomeIndicatorBar
+import com.example.ui.components.IphoneNotificationCard
 import com.example.ui.components.LauncherWidgetCard
 import com.example.ui.components.LockScreenOverlay
 import com.example.ui.components.PermissionsAndNavigationSheet
@@ -134,6 +142,7 @@ import com.example.ui.theme.GlassBorderDark
 import com.example.ui.theme.PureOledBlack
 import com.example.ui.theme.SapphireBlue
 import com.example.viewmodel.LauncherViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -156,6 +165,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
     var showSpotlight by remember { mutableStateOf(false) }
     var showLockScreen by remember { mutableStateOf(false) }
     var showAppSwitcher by remember { mutableStateOf(false) }
+    var showAeroSettings by remember { mutableStateOf(false) }
     var showCustomizeSheet by remember { mutableStateOf(false) }
     var showPermissionsSheet by remember { mutableStateOf(false) }
     var showWidgetGallery by remember { mutableStateOf(false) }
@@ -167,11 +177,24 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
     var appForIconPicker by remember { mutableStateOf<InstalledApp?>(null) }
     var activeFolder by remember { mutableStateOf<AppFolder?>(null) }
 
-    // Switch system bar appearance when NavigationMode changes
-    LaunchedEffect(uiState.settings.navigationMode, activity) {
+    val notifications by AeroNotificationStore.notifications.collectAsStateWithLifecycle()
+    val latestBanner by AeroNotificationStore.latestBanner.collectAsStateWithLifecycle()
+
+    LaunchedEffect(latestBanner?.key) {
+        if (latestBanner != null) {
+            delay(4500L)
+            AeroNotificationStore.clearBanner()
+        }
+    }
+
+    val useIphoneNav = uiState.settings.navigationMode == NavigationMode.IPHONE_GESTURES
+    val shouldHideSystemBars = useIphoneNav && uiState.settings.fullscreenImmersive
+
+    // Switch system bar appearance when NavigationMode or Fullscreen setting changes
+    LaunchedEffect(shouldHideSystemBars, activity) {
         PermissionAndDeviceHelper.applyIphoneSystemNavigationBars(
             activity = activity,
-            useIphoneGestures = uiState.settings.navigationMode == NavigationMode.IPHONE_GESTURES
+            useIphoneGestures = shouldHideSystemBars
         )
     }
 
@@ -181,9 +204,10 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
     ) {
         viewModel.refreshDefaultLauncherStatus()
         if (!AeroNavigationService.isEnabledInSettings(context) ||
+            !AeroNotificationListenerService.isEnabled(context) ||
             !PermissionAndDeviceHelper.canWriteSystemSettings(context)
         ) {
-            showPermissionsSheet = true
+            showAeroSettings = true
         }
     }
 
@@ -208,9 +232,10 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
         if (!viewModel.appRepository.isDefaultLauncher()) {
             launchDefaultHomePrompt()
         } else if (!AeroNavigationService.isEnabledInSettings(context) ||
+            !AeroNotificationListenerService.isEnabled(context) ||
             !PermissionAndDeviceHelper.canWriteSystemSettings(context)
         ) {
-            showPermissionsSheet = true
+            showAeroSettings = true
         }
     }
 
@@ -297,9 +322,10 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
         } else if (!viewModel.appRepository.isDefaultLauncher()) {
             launchDefaultHomePrompt()
         } else if (!AeroNavigationService.isEnabledInSettings(context) ||
+            !AeroNotificationListenerService.isEnabled(context) ||
             !PermissionAndDeviceHelper.canWriteSystemSettings(context)
         ) {
-            showPermissionsSheet = true
+            showAeroSettings = true
         }
     }
 
@@ -313,9 +339,10 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
             } else if (!uiState.isDefaultLauncher) {
                 launchDefaultHomePrompt()
             } else if (!uiState.permissions.accessibilityNavEnabled ||
+                !uiState.permissions.notificationListenerGranted ||
                 !uiState.permissions.writeSettingsGranted
             ) {
-                showPermissionsSheet = true
+                showAeroSettings = true
             }
         }
     }
@@ -406,7 +433,9 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
     val currentHomePageIndex = (pagerState.currentPage - 1).coerceIn(0, homePageCount - 1)
     val isOnTodayPage = pagerState.currentPage == 0
     val isOnAppLibrary = pagerState.currentPage == totalPages - 1
-    val useIphoneNav = uiState.settings.navigationMode == NavigationMode.IPHONE_GESTURES
+    val density = LocalDensity.current
+    val systemStatusVisible = WindowInsets.statusBars.getTop(density) > 0
+    val systemNavVisible = WindowInsets.navigationBars.getBottom(density) > 0
 
     Box(
         modifier = Modifier
@@ -422,7 +451,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                     },
                     onVerticalDrag = { _, dragAmount ->
                         dragSum += dragAmount
-                        if (dragSum > 110f && !showSpotlight && !showControlCenter && !showLockScreen && !showAppSwitcher && !showCamera && editorState == null) {
+                        if (dragSum > 110f && !showSpotlight && !showControlCenter && !showLockScreen && !showAppSwitcher && !showAeroSettings && !showCamera && editorState == null) {
                             dragSum = 0f
                             // Top-right swipe down opens Control Center (authentic iPhone gesture); elsewhere opens Spotlight!
                             if (startX > size.width * 0.62f) {
@@ -447,8 +476,13 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .then(if (!useIphoneNav) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier),
+                    .then(
+                        if (systemStatusVisible) Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                        else Modifier
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                            .padding(top = 6.dp)
+                    )
+                    .then(if (systemNavVisible) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Top Status Bar + Dynamic Island Row
@@ -457,6 +491,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                     batteryLevel = battery.levelPercent,
                     isCharging = battery.isCharging,
                     hasWifi = connectivity.hasWifi,
+                    showSideStatus = !systemStatusVisible,
                     uiState = uiState,
                     battery = battery,
                     torchOn = torchOn,
@@ -499,7 +534,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                         onExitUltraPowerSaver = viewModel::toggleUltraPowerSaver
                     )
 
-                    if (useIphoneNav) {
+                    if (useIphoneNav && !systemNavVisible) {
                         IphoneHomeIndicatorBar(
                             hapticsEnabled = uiState.settings.hapticsEnabled,
                             onSwipeUp = { showAppSwitcher = true },
@@ -534,10 +569,10 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                                     testTag = "edit_customize_btn"
                                 )
                                 EditPillButton(
-                                    icon = Icons.Rounded.Gesture,
-                                    label = "Nav",
-                                    onClick = { showPermissionsSheet = true },
-                                    testTag = "edit_nav_permissions_btn"
+                                    icon = Icons.Rounded.Settings,
+                                    label = "Settings",
+                                    onClick = { showAeroSettings = true },
+                                    testTag = "edit_aero_settings_btn"
                                 )
                             }
                             EditPillButton(
@@ -585,6 +620,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                                             isEditMode = uiState.isEditMode,
                                             onOpenSearch = { showSpotlight = true },
                                             onOpenAddWidget = { showWidgetGallery = true },
+                                            onOpenAeroSettings = { showAeroSettings = true },
                                             onOpenCustomize = { showCustomizeSheet = true },
                                             onToggleEcoMode = viewModel::toggleEcoBatteryMode,
                                             onToggleUltraPowerSaver = viewModel::toggleUltraPowerSaver,
@@ -708,24 +744,20 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                         }
                     }
 
-                    // Page Dots + Search Pill (shown on Home Pages)
+                    // Page Dots + Search Pill (shown on Home Pages — Nav & Perms button removed)
                     if (!isOnAppLibrary && !isOnTodayPage) {
                         PageIndicatorAndSearchPill(
                             totalPages = totalPages,
                             currentPage = pagerState.currentPage,
                             compactHeight = isCompactHeight,
                             onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
-                            onOpenSearch = { showSpotlight = true },
-                            onOpenPermissionsHub = { showPermissionsSheet = true },
-                            showSetupBadge = !uiState.isDefaultLauncher ||
-                                !uiState.permissions.accessibilityNavEnabled ||
-                                !uiState.permissions.writeSettingsGranted
+                            onOpenSearch = { showSpotlight = true }
                         )
                     }
 
                     if (!isOnAppLibrary) {
                         GlassDockBar(
-                            dockApps = uiState.dockPackages.mapNotNull { uiState.appMap[it] },
+                            dockApps = uiState.dockPackages.distinct().mapNotNull { uiState.appMap[it] },
                             settings = uiState.settings,
                             customIconOverrides = uiState.customAppIcons,
                             isEditMode = uiState.isEditMode,
@@ -742,8 +774,8 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                         )
                     }
 
-                    // iPhone Bottom Home Indicator Gesture Bar (replaces Android nav bar inside launcher!)
-                    if (useIphoneNav) {
+                    // Single iPhone Bottom Home Indicator (shown ONLY when Android system navbar is hidden)
+                    if (useIphoneNav && !systemNavVisible) {
                         IphoneHomeIndicatorBar(
                             hapticsEnabled = uiState.settings.hapticsEnabled,
                             onSwipeUp = {
@@ -764,9 +796,45 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                             onTapPill = {
                                 showAppSwitcher = true
                             },
-                            modifier = Modifier.padding(bottom = 4.dp)
+                            modifier = Modifier.padding(bottom = 2.dp)
                         )
                     }
+                }
+            }
+
+            // Floating iPhone Notification Banner below Dynamic Island
+            AnimatedVisibility(
+                visible = latestBanner != null &&
+                    uiState.settings.iphoneNotificationBanners &&
+                    !showLockScreen &&
+                    !showControlCenter &&
+                    !showSpotlight &&
+                    !showAeroSettings &&
+                    !showCamera &&
+                    editorState == null,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = maxContentWidth)
+                    .then(
+                        if (systemStatusVisible) Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                        else Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    )
+                    .padding(top = 58.dp, start = 14.dp, end = 14.dp)
+            ) {
+                latestBanner?.let { banner ->
+                    IphoneNotificationCard(
+                        item = banner,
+                        onOpen = {
+                            AeroNotificationStore.clearBanner()
+                            AeroNotificationListenerService.openNotification(context, banner)
+                        },
+                        onDismiss = {
+                            AeroNotificationStore.clearBanner()
+                            AeroNotificationListenerService.dismissNotification(banner.key)
+                        }
+                    )
                 }
             }
         }
@@ -803,8 +871,13 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                     },
                     onOpenLockScreen = {
                         showControlCenter = false
-                        showLockScreen = true
+                        if (uiState.settings.controlLockScreen) {
+                            viewModel.launchRealPhoneLockScreen()
+                        } else {
+                            showLockScreen = true
+                        }
                     },
+                    onOpenAeroSettings = { showAeroSettings = true },
                     onOpenCustomize = { showCustomizeSheet = true },
                     onOpenCamera = openCameraAction,
                     onOpenSystemAction = viewModel.appRepository::openSystemAction,
@@ -846,10 +919,68 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                         )
                     },
                     onOpenCustomize = { showCustomizeSheet = true },
+                    onOpenAeroSettings = { showAeroSettings = true },
                     onDismiss = {
                         showSpotlight = false
                         viewModel.updateSearchQuery("")
                     }
+                )
+            }
+        }
+
+        // Aero 18 Settings Full-Screen Overlay
+        AnimatedVisibility(
+            visible = showAeroSettings,
+            enter = slideInVertically { it / 4 } + fadeIn(),
+            exit = slideOutVertically { it / 4 } + fadeOut()
+        ) {
+            EdgeSwipeBackContainer(
+                enabled = useIphoneNav,
+                onSwipeBack = { showAeroSettings = false }
+            ) {
+                AeroSettingsScreen(
+                    settings = uiState.settings,
+                    permissions = uiState.permissions,
+                    onBack = { showAeroSettings = false },
+                    onSelectNavigationMode = viewModel::setNavigationMode,
+                    onToggleFullscreenImmersive = viewModel::toggleFullscreenImmersive,
+                    onToggleSystemNavTakeover = viewModel::toggleSystemNavTakeover,
+                    onToggleControlLockScreen = viewModel::toggleControlLockScreen,
+                    onToggleIphoneNotificationBanners = viewModel::toggleIphoneNotificationBanners,
+                    onTestLockScreen = {
+                        showAeroSettings = false
+                        if (uiState.settings.controlLockScreen) {
+                            viewModel.launchRealPhoneLockScreen()
+                        } else {
+                            showLockScreen = true
+                        }
+                    },
+                    onRequestAllRuntimePermissions = requestAllMissingRuntimePermissions,
+                    onRequestDefaultHome = launchDefaultHomePrompt,
+                    onRequestAccessibilityNav = { AeroNavigationService.openAccessibilitySettings(context) },
+                    onRequestNotificationListener = { AeroNotificationListenerService.openSettings(context) },
+                    onRequestNotifications = requestNotificationsIfNeeded,
+                    onRequestBluetooth = requestBluetoothIfNeeded,
+                    onRequestLocation = requestLocationAndSyncWeather,
+                    onRequestActivityRecognition = requestStepsIfNeeded,
+                    onRequestCameraAndAudio = requestCameraAndAudio,
+                    onRequestWriteSettings = { PermissionAndDeviceHelper.openWriteSettingsScreen(context) },
+                    onOpenAndroidGestureSettings = { PermissionAndDeviceHelper.openSystemNavigationSettings(context) },
+                    onOpenSystemSettings = viewModel.appRepository::openSystemAction,
+                    onSelectFontStyle = viewModel::updateFontStyle,
+                    onSelectIconStyle = viewModel::updateIconStyle,
+                    onToggleUseIphoneIcons = viewModel::toggleUseIphoneIcons,
+                    onSelectTintColor = viewModel::updateTintColor,
+                    onSelectWallpaper = viewModel::updateWallpaperPreset,
+                    onPickCustomWallpaper = {
+                        wallpaperPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onToggleEcoMode = viewModel::toggleEcoBatteryMode,
+                    onToggleUltraPowerSaver = viewModel::toggleUltraPowerSaver,
+                    onToggleDynamicIslandAlwaysShow = viewModel::toggleDynamicIslandAlwaysShow,
+                    onToggleHaptics = viewModel::toggleHaptics
                 )
             }
         }
@@ -871,25 +1002,29 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                 onTriggerSystemRecents = {
                     if (!AeroNavigationService.performRecents()) {
                         showAppSwitcher = false
-                        showPermissionsSheet = true
+                        showAeroSettings = true
                         viewModel.showIslandBanner("Enable iPhone System Nav")
                     }
                 },
                 onTriggerSystemLock = {
                     if (!AeroNavigationService.performLockScreen()) {
                         showAppSwitcher = false
-                        showLockScreen = true
+                        if (uiState.settings.controlLockScreen) {
+                            viewModel.launchRealPhoneLockScreen()
+                        } else {
+                            showLockScreen = true
+                        }
                     }
                 },
                 onOpenPermissionsHub = {
                     showAppSwitcher = false
-                    showPermissionsSheet = true
+                    showAeroSettings = true
                 },
                 onDismiss = { showAppSwitcher = false }
             )
         }
 
-        // Lock Screen Overlay
+        // Lock Screen Overlay (with live iPhone notification stack)
         AnimatedVisibility(
             visible = showLockScreen,
             enter = fadeIn(),
@@ -900,8 +1035,24 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
                 battery = battery,
                 settings = uiState.settings,
                 torchOn = torchOn,
+                notifications = notifications,
+                notificationAccessGranted = uiState.permissions.notificationListenerGranted,
                 onToggleTorch = toggleTorchAction,
                 onOpenCamera = openCameraAction,
+                onOpenNotification = { item ->
+                    showLockScreen = false
+                    AeroNotificationListenerService.openNotification(context, item)
+                },
+                onDismissNotification = { key ->
+                    AeroNotificationListenerService.dismissNotification(key)
+                },
+                onClearAllNotifications = {
+                    AeroNotificationListenerService.clearAllClearable()
+                },
+                onOpenNotificationSettings = {
+                    showLockScreen = false
+                    AeroNotificationListenerService.openSettings(context)
+                },
                 onUnlock = { showLockScreen = false }
             )
         }
@@ -992,6 +1143,7 @@ fun Aero18HomeScreen(viewModel: LauncherViewModel) {
             onRequestActivityRecognition = requestStepsIfNeeded,
             onRequestCameraAndAudio = requestCameraAndAudio,
             onRequestWriteSettings = { PermissionAndDeviceHelper.openWriteSettingsScreen(context) },
+            onRequestNotificationListener = { AeroNotificationListenerService.openSettings(context) },
             onOpenAndroidGestureSettings = { PermissionAndDeviceHelper.openSystemNavigationSettings(context) }
         )
     }
@@ -1163,6 +1315,7 @@ private fun TopIslandHeader(
     batteryLevel: Int,
     isCharging: Boolean,
     hasWifi: Boolean,
+    showSideStatus: Boolean,
     uiState: com.example.viewmodel.LauncherUiState,
     battery: com.example.model.BatteryTelemetry,
     torchOn: Boolean,
@@ -1186,25 +1339,29 @@ private fun TopIslandHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(horizontal = 14.dp, vertical = 4.dp)
     ) {
         if (!uiState.dynamicIsland.expanded) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(44.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = timeText,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    modifier = Modifier.padding(start = 4.dp)
-                )
+                if (showSideStatus) {
+                    Text(
+                        text = timeText,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                } else {
+                    Spacer(Modifier.width(44.dp))
+                }
 
                 // Control Center Quick Trigger in top-right status cluster
                 Row(
@@ -1212,36 +1369,45 @@ private fun TopIslandHeader(
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(16.dp))
                         .clickable(onClick = onOpenControlCenter)
-                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
                         .testTag("control_center_trigger"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SignalCellularAlt,
-                        contentDescription = "Signal",
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    if (hasWifi) {
+                    if (showSideStatus) {
                         Icon(
-                            imageVector = Icons.Rounded.Wifi,
-                            contentDescription = "Wi-Fi",
+                            imageVector = Icons.Rounded.SignalCellularAlt,
+                            contentDescription = "Signal",
                             tint = Color.White,
                             modifier = Modifier.size(15.dp)
                         )
+                        if (hasWifi) {
+                            Icon(
+                                imageVector = Icons.Rounded.Wifi,
+                                contentDescription = "Wi-Fi",
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.BatteryChargingFull,
+                            contentDescription = "Control Center",
+                            tint = if (isCharging) EmeraldGreen else Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "$batteryLevel%",
+                            color = if (isCharging) EmeraldGreen else Color.White,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Control Center",
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.BatteryChargingFull,
-                        contentDescription = "Control Center",
-                        tint = if (isCharging) EmeraldGreen else Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "$batteryLevel%",
-                        color = if (isCharging) EmeraldGreen else Color.White,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
-                    )
                 }
             }
         }
@@ -1529,9 +1695,9 @@ private fun HomeGridPage(
                     )
                 }
                 .testTag("home_page_$homePageIndex"),
-            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(
                 items = widgets,
@@ -1579,8 +1745,9 @@ private fun HomeGridPage(
                 )
             }
 
+            val uniquePageApps = apps.distinctBy { it.packageName }
             items(
-                items = apps,
+                items = uniquePageApps,
                 key = { "${homePageIndex}_${it.packageName}" }
             ) { app ->
                 AppIconItem(
@@ -1609,13 +1776,11 @@ private fun PageIndicatorAndSearchPill(
     currentPage: Int,
     compactHeight: Boolean,
     onSelectPage: (Int) -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenPermissionsHub: () -> Unit,
-    showSetupBadge: Boolean
+    onOpenSearch: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(bottom = if (compactHeight) 2.dp else 6.dp)
+        modifier = Modifier.padding(bottom = if (compactHeight) 2.dp else 4.dp)
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1636,60 +1801,28 @@ private fun PageIndicatorAndSearchPill(
             Spacer(Modifier.height(6.dp))
         }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(20.dp))
+                .background(FrostedGlassDark)
+                .border(1.dp, GlassBorderDark, RoundedCornerShape(20.dp))
+                .clickable(onClick = onOpenSearch)
+                .padding(horizontal = 18.dp, vertical = 7.dp)
+                .testTag("home_search_pill"),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(FrostedGlassDark)
-                    .border(1.dp, GlassBorderDark, RoundedCornerShape(20.dp))
-                    .clickable(onClick = onOpenSearch)
-                    .padding(horizontal = 16.dp, vertical = 7.dp)
-                    .testTag("home_search_pill"),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = "Spotlight Search",
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "Search",
-                    color = Color.White.copy(alpha = 0.9f),
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-
-            if (showSetupBadge) {
-                Row(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(SapphireBlue.copy(alpha = 0.28f))
-                        .border(1.dp, CyanGlow.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-                        .clickable(onClick = onOpenPermissionsHub)
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                        .testTag("home_nav_permissions_pill"),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Gesture,
-                        contentDescription = "Navigation & Permissions Setup",
-                        tint = CyanGlow,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = "Nav & Perms",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            }
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = "Spotlight Search",
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "Search",
+                color = Color.White.copy(alpha = 0.9f),
+                style = MaterialTheme.typography.labelMedium
+            )
         }
     }
 }

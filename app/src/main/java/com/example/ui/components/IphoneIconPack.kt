@@ -62,26 +62,27 @@ fun resolveIphoneIconType(
     if (override != null) return override
     if (!useIphoneIcons) return null
 
-    val key = "${app.packageName} ${app.label}".lowercase()
+    val pkg = app.packageName.lowercase()
+    val lbl = app.label.trim().lowercase()
     return when {
-        key.containsAny("dialer", "phone", "telecom") -> IphoneIconType.PHONE
-        key.containsAny("messaging", "mms", "messages", "sms", "whatsapp", "telegram") -> IphoneIconType.MESSAGES
-        key.containsAny("chrome", "browser", "firefox", "safari", "edge", "opera") -> IphoneIconType.SAFARI
-        key.containsAny("camera") -> IphoneIconType.CAMERA
-        key.containsAny("photos", "gallery") -> IphoneIconType.PHOTOS
-        key.containsAny("settings", "config") -> IphoneIconType.SETTINGS
-        key.containsAny("deskclock", "clock", "alarm", "timer") -> IphoneIconType.CLOCK
-        key.containsAny("calendar") -> IphoneIconType.CALENDAR
-        key.containsAny("notes", "keep", "memo") -> IphoneIconType.NOTES
-        key.containsAny("gmail", "mail", "outlook", "email") -> IphoneIconType.MAIL
-        key.containsAny("maps", "navigation", "waze") -> IphoneIconType.MAPS
-        key.containsAny("music", "spotify", "ytmusic", "youtube", "audio") -> IphoneIconType.MUSIC
-        key.containsAny("calculator", "calc") -> IphoneIconType.CALCULATOR
-        key.containsAny("files", "documentsui", "drive", "explorer") -> IphoneIconType.FILES
-        key.containsAny("contacts", "people") -> IphoneIconType.CONTACTS
-        key.containsAny("vending", "play store", "app store") -> IphoneIconType.APP_STORE
-        key.containsAny("weather") -> IphoneIconType.WEATHER
-        key.containsAny("wallet", "pay", "bank") -> IphoneIconType.WALLET
+        lbl == "phone" || pkg.containsAny("dialer", "telecom") -> IphoneIconType.PHONE
+        lbl == "messages" || pkg.containsAny("messaging", "mms", "whatsapp", "telegram") -> IphoneIconType.MESSAGES
+        lbl == "chrome" || lbl == "safari" || lbl == "browser" || pkg.containsAny("com.android.chrome", "org.mozilla.firefox", "com.microsoft.emmx") -> IphoneIconType.SAFARI
+        lbl == "camera" || pkg.containsAny("android.camera", "googlecamera", "opencamera") -> IphoneIconType.CAMERA
+        lbl == "photos" || lbl == "gallery" || pkg.containsAny("apps.photos", "android.gallery") -> IphoneIconType.PHOTOS
+        lbl == "settings" || pkg == "com.android.settings" -> IphoneIconType.SETTINGS
+        lbl == "clock" || pkg.containsAny("deskclock", "android.clock") -> IphoneIconType.CLOCK
+        lbl == "calendar" || pkg.containsAny("android.calendar") -> IphoneIconType.CALENDAR
+        lbl == "notes" || lbl == "keep notes" || pkg.containsAny("google.android.keep") -> IphoneIconType.NOTES
+        lbl == "gmail" || lbl == "mail" || pkg.containsAny("google.android.gm", "outlook") -> IphoneIconType.MAIL
+        lbl == "maps" || pkg.containsAny("apps.maps") -> IphoneIconType.MAPS
+        lbl == "music" || lbl == "yt music" || lbl == "spotify" || pkg.containsAny("apps.youtube.music", "com.spotify.music") -> IphoneIconType.MUSIC
+        lbl == "calculator" || pkg.containsAny("google.android.calculator", "android.calculator") -> IphoneIconType.CALCULATOR
+        lbl == "files" || lbl == "drive" || pkg.containsAny("documentsui", "apps.docs") -> IphoneIconType.FILES
+        lbl == "contacts" || pkg.containsAny("android.contacts") -> IphoneIconType.CONTACTS
+        lbl == "play store" || pkg == "com.android.vending" -> IphoneIconType.APP_STORE
+        lbl == "weather" || pkg.containsAny("weather") -> IphoneIconType.WEATHER
+        lbl == "wallet" || lbl == "google wallet" || pkg.containsAny("walletnfcrel") -> IphoneIconType.WALLET
         else -> null
     }
 }

@@ -51,6 +51,13 @@ val PlayfairFontFamily = FontFamily(
     Font(R.font.playfair_display, FontWeight.Bold)
 )
 
+val PostcardFontFamily = FontFamily(
+    Font(R.font.caveat, FontWeight.Normal),
+    Font(R.font.caveat, FontWeight.Medium),
+    Font(R.font.caveat, FontWeight.SemiBold),
+    Font(R.font.caveat, FontWeight.Bold)
+)
+
 val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Normal),
     Font(R.font.jetbrains_mono, FontWeight.Medium),
@@ -63,11 +70,10 @@ fun fontFamilyPairFor(style: LauncherFontStyle): Pair<FontFamily, FontFamily> = 
     LauncherFontStyle.OUTFIT_ROUNDED -> OutfitFontFamily to OutfitFontFamily
     LauncherFontStyle.POPPINS_SOFT -> PoppinsFontFamily to PoppinsFontFamily
     LauncherFontStyle.SPACE_TECH -> SpaceGroteskFontFamily to SpaceGroteskFontFamily
-    LauncherFontStyle.PLAYFAIR_EDITORIAL -> PlayfairFontFamily to InterOrBody()
+    LauncherFontStyle.PLAYFAIR_EDITORIAL -> PlayfairFontFamily to BodyFontFamily
+    LauncherFontStyle.POSTCARD -> PostcardFontFamily to BodyFontFamily
     LauncherFontStyle.JETBRAINS_MONO -> JetBrainsMonoFontFamily to JetBrainsMonoFontFamily
 }
-
-private fun InterOrBody(): FontFamily = BodyFontFamily
 
 fun typographyForFont(style: LauncherFontStyle): Typography {
     val (displayFamily, bodyFamily) = fontFamilyPairFor(style)

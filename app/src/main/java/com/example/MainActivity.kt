@@ -12,12 +12,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.NavigationMode
+import com.example.system.AeroNavigationService
+import com.example.system.PermissionAndDeviceHelper
 import com.example.ui.Aero18HomeScreen
 import com.example.ui.theme.Aero18Theme
 import com.example.viewmodel.LauncherViewModel
@@ -25,6 +29,7 @@ import com.example.viewmodel.LauncherViewModel
 class MainActivity : ComponentActivity() {
 
     private val viewModel: LauncherViewModel by viewModels()
+    private var hideSystemBars: Boolean = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,13 +37,30 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
+        PermissionAndDeviceHelper.applyIphoneSystemNavigationBars(this, true)
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val context = LocalContext.current
             val lifecycleOwner = LocalLifecycleOwner.current
 
-            // Refresh installed apps & default home state only on lifecycle resume / package broadcasts
+            val shouldHide = uiState.settings.navigationMode == NavigationMode.IPHONE_GESTURES &&
+                uiState.settings.fullscreenImmersive
+            hideSystemBars = shouldHide
+
+            LaunchedEffect(
+                shouldHide,
+                uiState.settings.controlLockScreen,
+                uiState.settings.systemNavTakeover
+            ) {
+                PermissionAndDeviceHelper.applyIphoneSystemNavigationBars(this@MainActivity, shouldHide)
+                AeroNavigationService.updateRuntimeFlags(
+                    controlLockScreen = uiState.settings.controlLockScreen,
+                    systemNavTakeover = uiState.settings.systemNavTakeover
+                )
+            }
+
+            // Refresh installed apps & permissions only on lifecycle resume / package broadcasts
             DisposableEffect(context, lifecycleOwner) {
                 val packageReceiver = object : BroadcastReceiver() {
                     override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -67,6 +89,11 @@ class MainActivity : ComponentActivity() {
                         }
                         Lifecycle.Event.ON_RESUME -> {
                             viewModel.refreshDefaultLauncherStatus()
+                            AeroNavigationService.updateRuntimeFlags(launcherForeground = true)
+                            PermissionAndDeviceHelper.applyIphoneSystemNavigationBars(this@MainActivity, hideSystemBars)
+                        }
+                        Lifecycle.Event.ON_PAUSE -> {
+                            AeroNavigationService.updateRuntimeFlags(launcherForeground = false)
                         }
                         Lifecycle.Event.ON_STOP -> {
                             if (registered) {
@@ -93,6 +120,13 @@ class MainActivity : ComponentActivity() {
             ) {
                 Aero18HomeScreen(viewModel = viewModel)
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            PermissionAndDeviceHelper.applyIphoneSystemNavigationBars(this, hideSystemBars)
         }
     }
 }
